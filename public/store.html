@@ -121,7 +121,7 @@
         body:JSON.stringify({phone:document.getElementById("pointsPhone").value.trim(),membership_code:document.getElementById("pointsMembership").value.trim()})
       });
       const data=await response.json().catch(()=>({}));
-      if(!response.ok) throw new Error(data.error||"تعذر العثور على حسابك.");
+      if(!response.ok) throw new Error([data.error||"تعذر العثور على حسابك.",data.stage?"المرحلة: "+data.stage:"",data.detail?"التفاصيل: "+data.detail:""].filter(Boolean).join(" | "));
       const customer=data.customer||{}, history=Array.isArray(data.history)?data.history:[], rewards=Array.isArray(data.rewards)?data.rewards:[];
       result.innerHTML='<div style="color:var(--muted);font-size:12px">مرحباً '+esc(customer.name||"")+'</div><div class="points-total">'+(Number(customer.points_balance)||0).toLocaleString("fr-DZ")+' نقطة</div><strong>رصيد نقاطك الحالي</strong>'+
         '<h3 style="font-size:14px;margin:20px 0 6px">آخر حركات النقاط</h3>'+
