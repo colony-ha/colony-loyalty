@@ -47,6 +47,7 @@
   <footer class="dashboard-footer"><a href="/">العودة إلى الصفحة الرئيسية</a><span class="powered">POWERED BY COLONY</span></footer>
 </main>
 <script>
+const API="https://colony-loyalty-api.colonyus666.workers.dev";
 const tokenKey="colony_loyalty_token";
 const contactDialog=document.getElementById("adminContactDialog");
 document.getElementById("accountContact").addEventListener("click",()=>contactDialog.showModal());
@@ -68,7 +69,7 @@ async function loadDashboard(){
   }
  } catch {}
  try{
-  const r=await fetch("/api/auth/me",{headers:{Authorization:"Bearer "+token()},cache:"no-store"});
+  const r=await fetch(API+"/api/auth/me",{headers:{Authorization:"Bearer "+token()},cache:"no-store"});
   const d=await r.json().catch(()=>({error:"استجابة الخادم غير صالحة"}));
   if(!r.ok) {
     if (r.status === 401) {
@@ -112,13 +113,13 @@ el("profileForm").addEventListener("submit",async e=>{
  e.preventDefault();const b=el("saveProfile");b.disabled=true;b.textContent="جارٍ الحفظ...";
  try{
   const payload={email:el("email").value,username:el("username").value,phone:el("phone").value};
-  const r=await fetch("/api/auth/profile",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token()},body:JSON.stringify(payload)});
+  const r=await fetch(API+"/api/auth/profile",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token()},body:JSON.stringify(payload)});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"تعذر حفظ المعلومات");
   el("merchantName").textContent=d.merchant.username;el("headerMerchant").textContent=d.merchant.username;
   localStorage.setItem("colony_loyalty_merchant",JSON.stringify(d.merchant));notice("تم تحديث معلومات حسابك بنجاح","success");
  }catch(e){notice(e.message)}finally{b.disabled=false;b.textContent="حفظ التغييرات"}
 });
-el("customersModule").addEventListener("click",event=>{if(el("customersModule").getAttribute("aria-disabled")==="true"){event.preventDefault();notice("يتطلب هذا القسم اشتراكاً نشطاً");}});\nel("logout").addEventListener("click",async()=>{try{await fetch("/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+token()}})}catch{}localStorage.removeItem(tokenKey);localStorage.removeItem("colony_loyalty_merchant");location.href="/"});
+el("customersModule").addEventListener("click",event=>{if(el("customersModule").getAttribute("aria-disabled")==="true"){event.preventDefault();notice("يتطلب هذا القسم اشتراكاً نشطاً");}});\nel("logout").addEventListener("click",async()=>{try{await fetch(API+"/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+token()}})}catch{}localStorage.removeItem(tokenKey);localStorage.removeItem("colony_loyalty_merchant");location.href="/"});
 loadDashboard();
 </script>
 </body></html>
