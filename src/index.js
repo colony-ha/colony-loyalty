@@ -368,15 +368,15 @@ async function handleLoyaltyApi(request, env) {
   const {store}=access, sid=store.id;
   if (path === "/api/loyalty/settings") {
     if (method === "GET") {
-      await env.DB.prepare("INSERT OR IGNORE INTO loyalty_settings (store_id) VALUES (?)").bind(sid).run();
-      const row=await env.DB.prepare("SELECT * FROM loyalty_settings WHERE store_id=?").bind(sid).first();
-      return json({settings:row});
+      await env.DB.prepare("INSERT OR IGNORE INTO loyalty_settings (store_id,points_per_amount,amount_unit) VALUES (?,0,100)").bind(sid).run();
+      const row=await env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id=?").bind(sid).first();
+      return json({settings:row||{points_per_amount:0,amount_unit:100}});
     }
     if (method === "PATCH") {
       const b=await readJson(request)||{}, rate=Number(b.points_per_amount), unit=Number(b.amount_unit);
       if (!Number.isFinite(rate)||rate<0||rate>100000||!Number.isInteger(unit)||unit<1||unit>100000000) return json({error:"إعدادات النقاط غير صالحة"},400);
-      await env.DB.prepare("INSERT INTO loyalty_settings (store_id,points_per_amount,amount_unit,currency) VALUES (?,?,?,?) ON CONFLICT(store_id) DO UPDATE SET points_per_amount=excluded.points_per_amount,amount_unit=excluded.amount_unit,currency=excluded.currency,updated_at=unixepoch()")
-        .bind(sid,rate,unit,String(b.currency||"DZD").slice(0,8)).run();
+      await env.DB.prepare("INSERT INTO loyalty_settings (store_id,points_per_amount,amount_unit) VALUES (?,?,?) ON CONFLICT(store_id) DO UPDATE SET points_per_amount=excluded.points_per_amount,amount_unit=excluded.amount_unit,updated_at=unixepoch()")
+        .bind(sid,rate,unit).run();
       return json({message:"تم حفظ قاعدة النقاط"});
     }
   }
@@ -403,8 +403,10 @@ async function handleLoyaltyApi(request, env) {
       if (!Number.isFinite(amount)||amount<=0||amount>1000000000) return json({error:"قيمة الشراء غير صالحة"},400);
       const customer=await env.DB.prepare("SELECT id,status FROM customers WHERE id=? AND store_id=?").bind(customerId,sid).first();
       if (!customer||customer.status!=="active") return json({error:"الزبون غير موجود أو ملفه معطل"},404);
+      await env.DB.prepare("INSERT OR IGNORE INTO loyalty_settings (store_id,points_per_amount,amount_unit) VALUES (?,0,100)").bind(sid).run();
       const settings=await env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id=?").bind(sid).first();
-      const points=settings&&Number(settings.points_per_amount)>0?Math.floor(amount/Number(settings.amount_unit)*Number(settings.points_per_amount)):0;
+      const rate=Number(settings?.points_per_amount)||0, unit=Number(settings?.amount_unit)||100;
+      const points=rate>0?Math.floor(amount/unit*rate):0;
       const id=crypto.randomUUID(), invoice="CL-"+Date.now().toString(36).toUpperCase()+"-"+crypto.randomUUID().slice(0,5).toUpperCase();
       const statements=[env.DB.prepare("INSERT INTO purchases (id,store_id,customer_id,product_name,unit_price,quantity,total_amount,invoice_number,amount,points_earned,note,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,sid,customerId,"شراء",amount,1,amount,invoice,amount,points,note,"completed")];
       if(points>0){statements.push(env.DB.prepare("UPDATE customers SET points_balance=points_balance+?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active'").bind(points,customerId,sid));statements.push(env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,reference_id,type,points,description) VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,id,"earn",points,"نقاط مشتريات "+invoice));}
