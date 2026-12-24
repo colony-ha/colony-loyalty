@@ -406,7 +406,7 @@ async function handleLoyaltyApi(request, env) {
       const settings=await env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id=?").bind(sid).first();
       const points=settings&&Number(settings.points_per_amount)>0?Math.floor(amount/Number(settings.amount_unit)*Number(settings.points_per_amount)):0;
       const id=crypto.randomUUID(), invoice="CL-"+Date.now().toString(36).toUpperCase()+"-"+crypto.randomUUID().slice(0,5).toUpperCase();
-      const statements=[env.DB.prepare("INSERT INTO purchases (id,store_id,customer_id,invoice_number,amount,points_earned,note) VALUES (?,?,?,?,?,?,?)").bind(id,sid,customerId,invoice,amount,points,note)];
+      const statements=[env.DB.prepare("INSERT INTO purchases (id,store_id,customer_id,product_name,unit_price,quantity,total_amount,invoice_number,amount,points_earned,note,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,sid,customerId,"شراء",amount,1,amount,invoice,amount,points,note,"completed")];
       if(points>0){statements.push(env.DB.prepare("UPDATE customers SET points_balance=points_balance+?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active'").bind(points,customerId,sid));statements.push(env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,purchase_id,entry_type,points,note) VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,id,"earn",points,"نقاط مشتريات "+invoice));}
       try {
         await env.DB.batch(statements);
