@@ -330,6 +330,145 @@ async function handleAdminMerchantAction(request, env, merchantId, action) {
   return json({ error: "Admin action not found" }, 404);
 }
 
+
+async function loyaltyAccess(request, env) {
+  const access = await requireActiveMerchant(request, env);
+  if (access.error) return { response: access.error };
+  const store = await env.DB.prepare("SELECT * FROM stores WHERE merchant_id = ? LIMIT 1").bind(access.auth.merchant.id).first();
+  if (!store) return { response: json({error:"لم يتم العثور على المتجر"},404) };
+  return { store, merchant: access.auth.merchant };
+}
+async function handleLoyaltyApi(request, env) {
+  const url = new URL(request.url), path = url.pathname, method = request.method;
+  const publicMatch = path.match(/^\/api\/public\/store\/([a-z0-9._-]+)(?:\/(reviews))?$/i);
+  if (publicMatch) {
+    const slug = publicMatch[1], sub = publicMatch[2] || "";
+    const store = await env.DB.prepare("SELECT id,name,slug,description,phone,address,facebook,instagram,whatsapp,primary_color,secondary_color FROM stores WHERE slug = ? LIMIT 1").bind(slug).first();
+    if (!store) return json({error:"المتجر غير موجود"},404);
+    if (method === "GET" && !sub) {
+      const [settings,rewards,offers,rating] = await Promise.all([
+        env.DB.prepare("SELECT points_per_amount,amount_unit,currency FROM loyalty_settings WHERE store_id = ?").bind(store.id).first(),
+        env.DB.prepare("SELECT id,name,description,points_cost,reward_type,reward_value FROM rewards WHERE store_id = ? AND active = 1 ORDER BY points_cost").bind(store.id).all(),
+        env.DB.prepare("SELECT id,title,description,offer_type,bonus_points,terms,ends_at FROM offers WHERE store_id = ? AND active = 1 AND (starts_at IS NULL OR starts_at <= unixepoch()) AND (ends_at IS NULL OR ends_at > unixepoch()) ORDER BY created_at DESC").bind(store.id).all(),
+        env.DB.prepare("SELECT COUNT(*) AS count, ROUND(AVG(rating),1) AS average FROM reviews WHERE store_id = ?").bind(store.id).first()
+      ]);
+      return json({store,settings:settings||{points_per_amount:0,amount_unit:100,currency:"DZD"},rewards:rewards.results||[],offers:offers.results||[],rating:rating||{count:0,average:null}});
+    }
+    if (method === "POST" && sub === "reviews") {
+      const body = await readJson(request) || {};
+      const name = String(body.name||"").trim().slice(0,80), comment = String(body.comment||"").trim().slice(0,1000), rating = Number(body.rating);
+      if (name.length < 2 || !Number.isInteger(rating) || rating < 1 || rating > 5) return json({error:"أدخل اسمك وتقييماً من 1 إلى 5 نجوم"},400);
+      await env.DB.prepare("INSERT INTO reviews (id,store_id,reviewer_name,rating,comment) VALUES (?,?,?,?,?)")
+        .bind(crypto.randomUUID(),store.id,name,rating,comment).run();
+      return json({message:"شكراً لك، تم إرسال تقييمك"});
+    }
+  }
+  const access = await loyaltyAccess(request,env);
+  if (access.response) return access.response;
+  const {store}=access, sid=store.id;
+  if (path === "/api/loyalty/settings") {
+    if (method === "GET") {
+      await env.DB.prepare("INSERT OR IGNORE INTO loyalty_settings (store_id) VALUES (?)").bind(sid).run();
+      const row=await env.DB.prepare("SELECT * FROM loyalty_settings WHERE store_id=?").bind(sid).first();
+      return json({settings:row});
+    }
+    if (method === "PATCH") {
+      const b=await readJson(request)||{}, rate=Number(b.points_per_amount), unit=Number(b.amount_unit);
+      if (!Number.isFinite(rate)||rate<0||rate>100000||!Number.isInteger(unit)||unit<1||unit>100000000) return json({error:"إعدادات النقاط غير صالحة"},400);
+      await env.DB.prepare("INSERT INTO loyalty_settings (store_id,points_per_amount,amount_unit,currency) VALUES (?,?,?,?) ON CONFLICT(store_id) DO UPDATE SET points_per_amount=excluded.points_per_amount,amount_unit=excluded.amount_unit,currency=excluded.currency,updated_at=unixepoch()")
+        .bind(sid,rate,unit,String(b.currency||"DZD").slice(0,8)).run();
+      return json({message:"تم حفظ قاعدة النقاط"});
+    }
+  }
+  if (path === "/api/store") {
+    if (method === "GET") return json({store});
+    if (method === "PATCH") {
+      const b=await readJson(request)||{}, fields=["name","slug","description","phone","address","facebook","instagram","whatsapp","primary_color","secondary_color"];
+      const vals=fields.map(k=>String(b[k]??store[k]??"").trim());
+      if (vals[0].length<2||vals[0].length>100||!/^[a-z0-9][a-z0-9._-]{2,59}$/i.test(vals[1])) return json({error:"اسم المتجر أو رابطه غير صالح"},400);
+      try {
+        await env.DB.prepare("UPDATE stores SET name=?,slug=?,description=?,phone=?,address=?,facebook=?,instagram=?,whatsapp=?,primary_color=?,secondary_color=?,updated_at=unixepoch() WHERE id=?")
+          .bind(...vals,sid).run();
+      } catch(e) { if(/UNIQUE constraint/i.test(String(e.message))) return json({error:"رابط المتجر مستعمل من متجر آخر"},409); throw e; }
+      return json({message:"تم تحديث بيانات المتجر",store:await env.DB.prepare("SELECT * FROM stores WHERE id=?").bind(sid).first()});
+    }
+  }
+  if (path === "/api/purchases") {
+    if (method === "GET") {
+      const rows=await env.DB.prepare("SELECT p.*,c.name AS customer_name,c.phone AS customer_phone,c.membership_code FROM purchases p JOIN customers c ON c.id=p.customer_id WHERE p.store_id=? ORDER BY p.created_at DESC LIMIT 300").bind(sid).all();
+      return json({purchases:rows.results||[]});
+    }
+    if (method === "POST") {
+      const b=await readJson(request)||{}, amount=Number(b.amount), customerId=String(b.customer_id||""), note=String(b.note||"").trim().slice(0,500);
+      if (!Number.isFinite(amount)||amount<=0||amount>1000000000) return json({error:"قيمة الشراء غير صالحة"},400);
+      const customer=await env.DB.prepare("SELECT id,status FROM customers WHERE id=? AND store_id=?").bind(customerId,sid).first();
+      if (!customer||customer.status!=="active") return json({error:"الزبون غير موجود أو ملفه معطل"},404);
+      const settings=await env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id=?").bind(sid).first();
+      const points=settings&&Number(settings.points_per_amount)>0?Math.floor(amount/Number(settings.amount_unit)*Number(settings.points_per_amount)):0;
+      const id=crypto.randomUUID(), invoice="CL-"+Date.now().toString(36).toUpperCase()+"-"+crypto.randomUUID().slice(0,5).toUpperCase();
+      const statements=[env.DB.prepare("INSERT INTO purchases (id,store_id,customer_id,invoice_number,amount,points_earned,note) VALUES (?,?,?,?,?,?,?)").bind(id,sid,customerId,invoice,amount,points,note)];
+      if(points>0){statements.push(env.DB.prepare("UPDATE customers SET points_balance=points_balance+?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active'").bind(points,customerId,sid));statements.push(env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,purchase_id,entry_type,points,note) VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,id,"earn",points,"نقاط مشتريات "+invoice));}
+      await env.DB.batch(statements);
+      return json({message:"تم تسجيل الشراء",purchase:{id,invoice_number:invoice,amount,points_earned:points}},201);
+    }
+  }
+  if (path === "/api/points/redeem" && method === "POST") {
+    const b=await readJson(request)||{}, customerId=String(b.customer_id||""), points=Number(b.points), note=String(b.note||"استبدال نقاط").trim().slice(0,300);
+    if(!Number.isInteger(points)||points<1||points>100000000) return json({error:"عدد النقاط غير صالح"},400);
+    const c=await env.DB.prepare("SELECT id,status,points_balance FROM customers WHERE id=? AND store_id=?").bind(customerId,sid).first();
+    if(!c||c.status!=="active") return json({error:"الزبون غير موجود أو ملفه معطل"},404);
+    if(Number(c.points_balance)<points) return json({error:"رصيد النقاط غير كافٍ"},400);
+    const upd=await env.DB.prepare("UPDATE customers SET points_balance=points_balance-?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active' AND points_balance>=?").bind(points,customerId,sid,points).run();
+    if(!upd.meta?.changes) return json({error:"رصيد النقاط غير كافٍ"},409);
+    await env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,entry_type,points,note) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,"redeem",-points,note).run();
+    return json({message:"تم خصم النقاط بنجاح",balance:Number(c.points_balance)-points});
+  }
+  if (path === "/api/points/adjust" && method === "POST") {
+    const b=await readJson(request)||{}, customerId=String(b.customer_id||""), points=Number(b.points), note=String(b.note||"تعديل يدوي").trim().slice(0,300);
+    if(!Number.isInteger(points)||points===0||Math.abs(points)>100000000) return json({error:"قيمة التعديل غير صالحة"},400);
+    const c=await env.DB.prepare("SELECT id,status,points_balance FROM customers WHERE id=? AND store_id=?").bind(customerId,sid).first();
+    if(!c||c.status!=="active") return json({error:"الزبون غير موجود أو ملفه معطل"},404);
+    if(Number(c.points_balance)+points<0) return json({error:"لا يمكن أن يصبح الرصيد سالباً"},400);
+    const upd=await env.DB.prepare("UPDATE customers SET points_balance=points_balance+?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active' AND points_balance+?>=0").bind(points,customerId,sid,points).run();
+    if(!upd.meta?.changes) return json({error:"تعذر تعديل الرصيد"},409);
+    await env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,entry_type,points,note) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,"adjust",points,note).run();
+    return json({message:"تم تعديل رصيد النقاط",balance:Number(c.points_balance)+points});
+  }
+  if (path === "/api/points/history" && method === "GET") {
+    const rows=await env.DB.prepare("SELECT l.*,c.name AS customer_name,c.membership_code FROM points_ledger l JOIN customers c ON c.id=l.customer_id WHERE l.store_id=? ORDER BY l.created_at DESC LIMIT 300").bind(sid).all();
+    return json({entries:rows.results||[]});
+  }
+  if (path === "/api/rewards") {
+    if(method==="GET"){const r=await env.DB.prepare("SELECT * FROM rewards WHERE store_id=? ORDER BY created_at DESC").bind(sid).all();return json({rewards:r.results||[]});}
+    if(method==="POST"){const b=await readJson(request)||{},name=String(b.name||"").trim(),cost=Number(b.points_cost);if(name.length<2||name.length>100||!Number.isInteger(cost)||cost<1)return json({error:"اسم المكافأة وعدد نقاط صحيح مطلوبان"},400);const id=crypto.randomUUID();await env.DB.prepare("INSERT INTO rewards (id,store_id,name,description,points_cost,reward_type,reward_value) VALUES (?,?,?,?,?,?,?)").bind(id,sid,name,String(b.description||"").slice(0,500),cost,String(b.reward_type||"gift"),String(b.reward_value||"").slice(0,100)).run();return json({message:"تمت إضافة المكافأة",id},201);}
+  }
+  const rewardMatch=path.match(/^\/api\/rewards\/([a-f0-9-]+)$/i);
+  if(rewardMatch&&method==="PATCH"){const b=await readJson(request)||{};const r=await env.DB.prepare("UPDATE rewards SET active=? WHERE id=? AND store_id=?").bind(b.active?1:0,rewardMatch[1],sid).run();return json({message:r.meta?.changes?"تم تحديث المكافأة":"المكافأة غير موجودة"});}
+  if(rewardMatch&&method==="DELETE"){await env.DB.prepare("DELETE FROM rewards WHERE id=? AND store_id=?").bind(rewardMatch[1],sid).run();return json({message:"تم حذف المكافأة"});}
+  if(path==="/api/rewards/redeem"&&method==="POST"){const b=await readJson(request)||{},customerId=String(b.customer_id||""),rewardId=String(b.reward_id||"");const [c,r]=await Promise.all([env.DB.prepare("SELECT id,status,points_balance FROM customers WHERE id=? AND store_id=?").bind(customerId,sid).first(),env.DB.prepare("SELECT id,name,points_cost FROM rewards WHERE id=? AND store_id=? AND active=1").bind(rewardId,sid).first()]);if(!c||c.status!=="active"||!r)return json({error:"الزبون أو المكافأة غير متاح"},404);if(Number(c.points_balance)<Number(r.points_cost))return json({error:"رصيد النقاط غير كافٍ"},400);const upd=await env.DB.prepare("UPDATE customers SET points_balance=points_balance-?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active' AND points_balance>=?").bind(r.points_cost,customerId,sid,r.points_cost).run();if(!upd.meta?.changes)return json({error:"رصيد النقاط غير كافٍ"},409);const rid=crypto.randomUUID();await env.DB.batch([env.DB.prepare("INSERT INTO redemptions (id,store_id,customer_id,reward_id,points_spent) VALUES (?,?,?,?,?)").bind(rid,sid,customerId,rewardId,r.points_cost),env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,entry_type,points,note) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,"redeem",-r.points_cost,"استبدال مكافأة: "+r.name)]);return json({message:"تم تسليم المكافأة وخصم النقاط"});}
+  if(path==="/api/offers"){
+    if(method==="GET"){const r=await env.DB.prepare("SELECT * FROM offers WHERE store_id=? ORDER BY created_at DESC").bind(sid).all();return json({offers:r.results||[]});}
+    if(method==="POST"){const b=await readJson(request)||{},title=String(b.title||"").trim(),type=String(b.offer_type||"gift");if(title.length<2||title.length>120||!["gift","bonus_points"].includes(type))return json({error:"بيانات العرض غير صالحة"},400);const start=b.starts_at?Math.floor(new Date(b.starts_at).getTime()/1000):null,end=b.ends_at?Math.floor(new Date(b.ends_at).getTime()/1000):null;if(end&&start&&end<=start)return json({error:"تاريخ نهاية العرض يجب أن يكون بعد بدايته"},400);const id=crypto.randomUUID();await env.DB.prepare("INSERT INTO offers (id,store_id,title,description,offer_type,bonus_points,terms,starts_at,ends_at) VALUES (?,?,?,?,?,?,?,?,?)").bind(id,sid,title,String(b.description||"").slice(0,500),type,Math.max(0,Math.floor(Number(b.bonus_points)||0)),String(b.terms||"").slice(0,500),start,end).run();return json({message:"تم إنشاء العرض"},201);}
+  }
+  const offerMatch=path.match(/^\/api\/offers\/([a-f0-9-]+)$/i);
+  if(offerMatch&&method==="PATCH"){const b=await readJson(request)||{};await env.DB.prepare("UPDATE offers SET active=?,updated_at=unixepoch() WHERE id=? AND store_id=?").bind(b.active?1:0,offerMatch[1],sid).run();return json({message:"تم تحديث العرض"});}
+  if(offerMatch&&method==="DELETE"){await env.DB.prepare("DELETE FROM offers WHERE id=? AND store_id=?").bind(offerMatch[1],sid).run();return json({message:"تم حذف العرض"});}
+  if(path==="/api/reviews"&&method==="GET"){const r=await env.DB.prepare("SELECT * FROM reviews WHERE store_id=? ORDER BY created_at DESC LIMIT 300").bind(sid).all();const avg=await env.DB.prepare("SELECT COUNT(*) AS count,ROUND(AVG(rating),1) AS average FROM reviews WHERE store_id=?").bind(sid).first();return json({reviews:r.results||[],rating:avg});}
+  const reviewMatch=path.match(/^\/api\/reviews\/([a-f0-9-]+)$/i);
+  if(reviewMatch&&method==="PATCH"){const b=await readJson(request)||{};await env.DB.prepare("UPDATE reviews SET merchant_reply=?,replied_at=unixepoch() WHERE id=? AND store_id=?").bind(String(b.reply||"").trim().slice(0,1000),reviewMatch[1],sid).run();return json({message:"تم حفظ الرد"});}
+  if(path==="/api/reports"&&method==="GET"){
+    const [customers,purchases,points,rewards,monthly]=await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS total,SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active FROM customers WHERE store_id=?").bind(sid).first(),
+      env.DB.prepare("SELECT COUNT(*) AS count,COALESCE(SUM(amount),0) AS revenue,COALESCE(SUM(points_earned),0) AS earned FROM purchases WHERE store_id=?").bind(sid).first(),
+      env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN points>0 THEN points ELSE 0 END),0) AS issued,COALESCE(SUM(CASE WHEN points<0 THEN -points ELSE 0 END),0) AS redeemed FROM points_ledger WHERE store_id=?").bind(sid).first(),
+      env.DB.prepare("SELECT COUNT(*) AS count FROM redemptions WHERE store_id=?").bind(sid).first(),
+      env.DB.prepare("SELECT strftime('%Y-%m',created_at,'unixepoch') AS month,COUNT(*) AS purchases,COALESCE(SUM(amount),0) AS revenue FROM purchases WHERE store_id=? AND created_at>=unixepoch('now','-6 months') GROUP BY month ORDER BY month").bind(sid).all()
+    ]);
+    return json({customers,purchases,points,rewards,monthly:monthly.results||[]});
+  }
+  return json({error:"Not Found"},404);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -342,6 +481,7 @@ export default {
         const result = await env.DB.prepare("SELECT 1 AS ok").first();
         return json({ status: "ok", service: "colony-loyalty-api", database: result?.ok === 1 ? "connected" : "unavailable" });
       }
+      if (url.pathname.startsWith("/api/public/store/") || url.pathname.startsWith("/api/loyalty/") || url.pathname.startsWith("/api/store") || url.pathname.startsWith("/api/purchases") || url.pathname.startsWith("/api/points/") || url.pathname.startsWith("/api/rewards") || url.pathname.startsWith("/api/offers") || url.pathname.startsWith("/api/reviews") || url.pathname === "/api/reports") return await handleLoyaltyApi(request, env);
       if (url.pathname === "/api/customers" && ["GET", "POST"].includes(request.method)) return await handleCustomers(request, env);
       if (url.pathname.match(/^\/api\/customers\/[a-f0-9-]+(?:\/status)?$/i) && ["PATCH", "DELETE"].includes(request.method)) return await handleCustomers(request, env);
       if (url.pathname === "/api/auth/register" && request.method === "POST") return await handleRegister(request, env);

@@ -26,13 +26,13 @@
     <div class="section-title"><div><span class="eyebrow">إدارة المتجر</span><h2>أقسام لوحة التحكم</h2></div><span class="locked-note" id="accessNote">معاينة الأقسام متاحة · العمليات تتطلب اشتراكاً</span></div>
     <div class="module-grid">
       <a class="module-card module-card-link locked" id="customersModule" href="/customers.html" aria-disabled="true"><span class="module-icon">♙</span><div><h3>الزبائن</h3><p>إضافة الزبائن والبحث في ملفاتهم وأرقام عضويتهم.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></a>
-      <article class="module-card locked"><span class="module-icon">▤</span><div><h3>المشتريات</h3><p>تسجيل المشتريات ومراجعة العمليات والفواتير.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
-      <article class="module-card locked"><span class="module-icon">✦</span><div><h3>النقاط</h3><p>قواعد اكتساب النقاط واستبدالها والتعديلات اليدوية.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
-      <article class="module-card locked"><span class="module-icon">♜</span><div><h3>المكافآت</h3><p>إنشاء المكافآت وتحديد النقاط المطلوبة لكل مكافأة.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
-      <article class="module-card locked"><span class="module-icon">◈</span><div><h3>العروض الترويجية</h3><p>إعداد عروض متجرك ومتابعة العروض النشطة.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
-      <article class="module-card locked"><span class="module-icon">▥</span><div><h3>التقارير</h3><p>إحصائيات الزبائن والمبيعات والنقاط.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
-      <article class="module-card locked"><span class="module-icon">▦</span><div><h3>صفحة المتجر و QR</h3><p>معاينة رابط متجرك ورمز QR وتخصيص المظهر.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
-      <article class="module-card locked"><span class="module-icon">★</span><div><h3>التقييمات</h3><p>قراءة تقييمات الزبائن والرد عليها.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
+      <a class="module-card module-card-link locked" href="/loyalty.html?tab=purchases"><span class="module-icon">▤</span><div><h3>المشتريات</h3><p>تسجيل المشتريات ومراجعة العمليات والفواتير.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></a>
+      <a class="module-card module-card-link locked" href="/loyalty.html?tab=points"><span class="module-icon">✦</span><div><h3>النقاط</h3><p>قواعد اكتساب النقاط واستبدالها والتعديلات اليدوية.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></a>
+      <a class="module-card module-card-link locked" href="/loyalty.html?tab=rewards"><span class="module-icon">♜</span><div><h3>المكافآت</h3><p>إنشاء المكافآت وتحديد النقاط المطلوبة لكل مكافأة.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></a>
+      <a class="module-card module-card-link locked" href="/loyalty.html?tab=offers"><span class="module-icon">◈</span><div><h3>العروض الترويجية</h3><p>إعداد عروض متجرك ومتابعة العروض النشطة.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></a>
+      <a class="module-card module-card-link locked" href="/loyalty.html?tab=reports"><span class="module-icon">▥</span><div><h3>التقارير</h3><p>إحصائيات الزبائن والمبيعات والنقاط.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></a>
+      <a class="module-card module-card-link locked" href="/loyalty.html?tab=store"><span class="module-icon">▦</span><div><h3>صفحة المتجر و QR</h3><p>معاينة رابط متجرك ورمز QR وتخصيص المظهر.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></a>
+      <a class="module-card module-card-link locked" href="/loyalty.html?tab=reviews"><span class="module-icon">★</span><div><h3>التقييمات</h3><p>قراءة تقييمات الزبائن والرد عليها.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></a>
     </div>
   </section>
   <section class="dashboard-section profile-section" id="profile">
@@ -91,14 +91,13 @@ async function loadDashboard(){
   const now=Math.floor(Date.now()/1000);
   const subscriptionActive=!!d.subscription&&d.subscription.status==="active"&&(!d.subscription.expires_at||Number(d.subscription.expires_at)>now);
   const fullAccess=!suspended&&subscriptionActive&&(d.subscription.plan==="trial"||["monthly","yearly","lifetime"].includes(d.subscription.plan));
-  const customerLink=el("customersModule");customerLink.setAttribute("aria-disabled",String(!fullAccess));customerLink.classList.toggle("module-disabled",!fullAccess);
+  document.querySelectorAll(".module-card-link").forEach(link=>{link.setAttribute("aria-disabled",String(!fullAccess));link.classList.toggle("module-disabled",!fullAccess);});
   document.querySelectorAll(".module-card").forEach(card=>{
-    const isImplemented=card.id==="customersModule";
-    const available=fullAccess&&isImplemented;
+    const available=fullAccess;
     card.classList.toggle("locked",!available);
     card.classList.toggle("unlocked",available);
     const lock=card.querySelector(".module-lock");
-    if(lock)lock.textContent=!fullAccess?"🔒 يتطلب اشتراكاً":available?"✓ متاح بالكامل":"قيد التطوير";
+    if(lock)lock.textContent=fullAccess?"✓ متاح بالكامل":"🔒 يتطلب اشتراكاً";
   });
   el("accessNote").textContent=suspended?"الحساب موقوف · تواصل مع إدارة المنصة":fullAccess?(d.subscription.plan==="trial"?"الاشتراك التجريبي يتيح 100% من الوظائف المنجزة حالياً":"الاشتراك نشط · الوظائف المتوفرة متاحة"):"معاينة الأقسام متاحة · العمليات تتطلب اشتراكاً";
   window.applySiteLanguage?.(document.documentElement.lang);
