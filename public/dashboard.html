@@ -119,7 +119,8 @@ el("profileForm").addEventListener("submit",async e=>{
   localStorage.setItem("colony_loyalty_merchant",JSON.stringify(d.merchant));notice("تم تحديث معلومات حسابك بنجاح","success");
  }catch(e){notice(e.message)}finally{b.disabled=false;b.textContent="حفظ التغييرات"}
 });
-el("customersModule").addEventListener("click",event=>{if(el("customersModule").getAttribute("aria-disabled")==="true"){event.preventDefault();notice("يتطلب هذا القسم اشتراكاً نشطاً");}});\nel("logout").addEventListener("click",async()=>{try{await fetch(API+"/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+token()}})}catch{}localStorage.removeItem(tokenKey);localStorage.removeItem("colony_loyalty_merchant");location.href="/"});
+el("customersModule").addEventListener("click",event=>{if(el("customersModule").getAttribute("aria-disabled")==="true"){event.preventDefault();notice("يتطلب هذا القسم اشتراكاً نشطاً");}});
+el("logout").addEventListener("click",async()=>{try{await fetch(API+"/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+token()}})}catch{}localStorage.removeItem(tokenKey);localStorage.removeItem("colony_loyalty_merchant");location.href="/"});
 loadDashboard();
 </script>
 </body></html>
