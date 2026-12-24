@@ -1,1 +1,83 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوحة التحكم | COLONY LOYALTY</title><link rel="stylesheet" href="/assets/css/style.css"><script defer>document.addEventListener("DOMContentLoaded",async()=>{const token=localStorage.getItem("colony_loyalty_token");if(!token){location.href="/login.html";return}try{const r=await fetch("/api/auth/me",{headers:{Authorization:"Bearer "+token}});if(!r.ok)throw 0;const d=await r.json();document.getElementById("merchant").textContent=d.merchant.username;document.getElementById("status").textContent=d.merchant.status==="active"?"الحساب مفعل":d.merchant.status==="suspended"?"الحساب موقوف":"الحساب في انتظار التفعيل";document.getElementById("subscription").textContent=d.subscription?d.subscription.plan:"لا يوجد اشتراك مفعل حالياً"}catch{localStorage.removeItem("colony_loyalty_token");location.href="/login.html"}});document.getElementById("logout").addEventListener("click",async()=>{const token=localStorage.getItem("colony_loyalty_token");try{await fetch("/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+token}})}catch{}localStorage.removeItem("colony_loyalty_token");localStorage.removeItem("colony_loyalty_merchant");location.href="/"});</script></head><body><header class="site-header"><a class="brand" href="/"><span class="brand-mark">C</span><span>COLONY <b>LOYALTY</b></span></a><button class="button button-small" id="logout">تسجيل الخروج</button></header><main class="auth-wrap"><section class="auth-card"><span class="eyebrow">لوحة التاجر</span><h1>مرحباً، <span id="merchant">...</span></h1><p>هذه أول نسخة من مساحة التاجر. تقدر تدخل وتشوف حالة حسابك.</p><div class="field"><label>حالة الحساب</label><input id="status" readonly value="جارٍ التحميل..."></div><div class="field"><label>الاشتراك</label><input id="subscription" readonly value="جارٍ التحميل..."></div><div class="notice show success">إلى غاية تفعيل الاشتراك، تبقى عمليات إدارة الزبائن والمشتريات مقفلة.</div><div class="auth-foot"><a href="/">العودة إلى الصفحة الرئيسية</a></div></section></main></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة التاجر | COLONY LOYALTY</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body class="dashboard-page">
+<header class="site-header">
+  <a class="brand" href="/"><span class="brand-mark">C</span><span>COLONY <b>LOYALTY</b></span></a>
+  <div class="header-actions"><span class="dashboard-user" id="headerMerchant">...</span><button class="button button-small" id="logout">تسجيل الخروج</button></div>
+</header>
+<main class="dashboard-wrap">
+  <section class="dashboard-welcome">
+    <div><span class="eyebrow">مساحة التاجر</span><h1>مرحباً، <span id="merchantName">...</span></h1><p>هذه لوحة متجرك. يمكنك استعراض الأقسام وتحديث معلومات حسابك في أي وقت.</p></div>
+    <div class="account-state"><span class="state-label">حالة الحساب</span><strong id="status">جارٍ التحميل...</strong><small id="subscription">جارٍ تحميل الاشتراك...</small></div>
+  </section>
+  <section class="dashboard-stats">
+    <article class="stat-card"><span>الزبائن</span><strong>—</strong><small>إدارة قاعدة زبائن متجرك</small></article>
+    <article class="stat-card"><span>المشتريات</span><strong>—</strong><small>متابعة عمليات البيع</small></article>
+    <article class="stat-card"><span>النقاط الممنوحة</span><strong>—</strong><small>ولاء زبائنك</small></article>
+    <article class="stat-card"><span>المكافآت</span><strong>—</strong><small>مكافآت وعروض متجرك</small></article>
+  </section>
+  <section class="dashboard-section">
+    <div class="section-title"><div><span class="eyebrow">إدارة المتجر</span><h2>أقسام لوحة التحكم</h2></div><span class="locked-note" id="accessNote">معاينة الأقسام متاحة · العمليات تتطلب اشتراكاً</span></div>
+    <div class="module-grid">
+      <article class="module-card locked"><span class="module-icon">♙</span><div><h3>الزبائن</h3><p>إضافة الزبائن والبحث في ملفاتهم وأرقام عضويتهم.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
+      <article class="module-card locked"><span class="module-icon">▤</span><div><h3>المشتريات</h3><p>تسجيل المشتريات ومراجعة العمليات والفواتير.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
+      <article class="module-card locked"><span class="module-icon">✦</span><div><h3>النقاط</h3><p>قواعد اكتساب النقاط واستبدالها والتعديلات اليدوية.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
+      <article class="module-card locked"><span class="module-icon">♜</span><div><h3>المكافآت</h3><p>إنشاء المكافآت وتحديد النقاط المطلوبة لكل مكافأة.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
+      <article class="module-card locked"><span class="module-icon">◈</span><div><h3>العروض الترويجية</h3><p>إعداد عروض متجرك ومتابعة العروض النشطة.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
+      <article class="module-card locked"><span class="module-icon">▥</span><div><h3>التقارير</h3><p>إحصائيات الزبائن والمبيعات والنقاط.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
+      <article class="module-card locked"><span class="module-icon">▦</span><div><h3>صفحة المتجر و QR</h3><p>معاينة رابط متجرك ورمز QR وتخصيص المظهر.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
+      <article class="module-card locked"><span class="module-icon">★</span><div><h3>التقييمات</h3><p>قراءة تقييمات الزبائن والرد عليها.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></article>
+    </div>
+  </section>
+  <section class="dashboard-section profile-section" id="profile">
+    <div class="section-title"><div><span class="eyebrow">إعدادات الحساب</span><h2>معلومات حسابك</h2><p>يمكنك تعديل البريد الإلكتروني واسم المستخدم ورقم الهاتف. تغيير كلمة المرور يتم حصرياً من إدارة المنصة.</p></div></div>
+    <form id="profileForm" class="profile-form">
+      <div class="field"><label for="email">البريد الإلكتروني</label><input id="email" name="email" type="email" required maxlength="254"></div>
+      <div class="field"><label for="username">اسم المستخدم</label><input id="username" name="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._-]+" dir="ltr"></div>
+      <div class="field"><label for="phone">رقم الهاتف</label><input id="phone" name="phone" type="tel" required minlength="7" maxlength="20" dir="ltr"></div>
+      <div class="profile-actions"><button class="button" id="saveProfile" type="submit">حفظ التغييرات</button><span id="profileNotice" class="profile-notice" role="status"></span></div>
+    </form>
+  </section>
+  <footer class="dashboard-footer"><a href="/">العودة إلى الصفحة الرئيسية</a><span class="powered">POWERED BY COLONY</span></footer>
+</main>
+<script>
+const tokenKey="colony_loyalty_token";
+const token=()=>localStorage.getItem(tokenKey);
+const el=id=>document.getElementById(id);
+function notice(message,type="error"){const n=el("profileNotice");n.textContent=message;n.className="profile-notice "+type}
+async function loadDashboard(){
+ if(!token()){location.href="/login.html";return}
+ try{
+  const r=await fetch("/api/auth/me",{headers:{Authorization:"Bearer "+token()}});
+  if(!r.ok)throw new Error("انتهت الجلسة أو الحساب غير متاح. سجّل الدخول مجدداً.");
+  const d=await r.json(),m=d.merchant||{};
+  el("merchantName").textContent=m.username||"تاجر";
+  el("headerMerchant").textContent=m.username||"";
+  el("email").value=m.email||"";
+  el("username").value=m.username||"";
+  el("phone").value=m.phone||"";
+  const suspended=m.status==="suspended";
+  el("status").textContent=suspended?"الحساب موقوف":m.status==="active"?"الحساب مفعل":"بانتظار تفعيل الاشتراك";
+  el("subscription").textContent=d.subscription?(d.subscription.plan==="lifetime"?"اشتراك مدى الحياة":d.subscription.plan==="yearly"?"اشتراك سنوي":d.subscription.plan==="monthly"?"اشتراك شهري": "فترة تجريبية"):"لا يوجد اشتراك حالياً";
+  if(suspended){el("accessNote").textContent="الحساب موقوف · تواصل مع إدارة المنصة";el("saveProfile").disabled=true}
+ }catch(e){localStorage.removeItem(tokenKey);localStorage.removeItem("colony_loyalty_merchant");location.href="/login.html"}
+}
+el("profileForm").addEventListener("submit",async e=>{
+ e.preventDefault();const b=el("saveProfile");b.disabled=true;b.textContent="جارٍ الحفظ...";
+ try{
+  const payload={email:el("email").value,username:el("username").value,phone:el("phone").value};
+  const r=await fetch("/api/auth/profile",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token()},body:JSON.stringify(payload)});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"تعذر حفظ المعلومات");
+  el("merchantName").textContent=d.merchant.username;el("headerMerchant").textContent=d.merchant.username;
+  localStorage.setItem("colony_loyalty_merchant",JSON.stringify(d.merchant));notice("تم تحديث معلومات حسابك بنجاح","success");
+ }catch(e){notice(e.message)}finally{b.disabled=false;b.textContent="حفظ التغييرات"}
+});
+el("logout").addEventListener("click",async()=>{try{await fetch("/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+token()}})}catch{}localStorage.removeItem(tokenKey);localStorage.removeItem("colony_loyalty_merchant");location.href="/"});
+loadDashboard();
+</script>
+</body></html>
