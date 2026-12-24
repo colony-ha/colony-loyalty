@@ -399,10 +399,21 @@ async function handleLoyaltyApi(request, env) {
       if(!/^[a-z0-9][a-z0-9._-]{2,59}$/.test(slug)) return json({error:"رابط المتجر غير صالح. استعمل 3 أحرف إنجليزية أو أرقاماً على الأقل."},400);
       const vals=[name,slug,...fields.map(k=>String(b[k]??store[k]??"").trim())];
       try {
-        await env.DB.prepare("UPDATE stores SET name=?,slug=?,description=?,phone=?,address=?,facebook=?,instagram=?,whatsapp=?,primary_color=?,secondary_color=?,updated_at=unixepoch() WHERE id=?")
-          .bind(...vals,sid).run();
+        const result = await env.DB.prepare("UPDATE stores SET name=?,slug=?,description=?,phone=?,address=?,facebook=?,instagram=?,whatsapp=?,primary_color=?,secondary_color=?,updated_at=unixepoch() WHERE id=? AND merchant_id=?")
+          .bind(...vals,sid,merchant.id).run();
+        if (Number(result.meta?.changes || 0) !== 1) {
+          console.error("STORE_UPDATE_NO_ROW", { storeId: sid, merchantId: merchant.id, changes: result.meta?.changes ?? null });
+          return json({error:"لم يتم حفظ البيانات: لم يتم تحديث سجل المتجر المرتبط بحسابك. أعد تحميل الصفحة وسجّل الدخول من جديد."},500);
+        }
       } catch(e) { if(/UNIQUE constraint/i.test(String(e.message))) return json({error:"رابط المتجر مستعمل من متجر آخر"},409); throw e; }
-      return json({message:"تم تحديث بيانات المتجر",store:await env.DB.prepare("SELECT * FROM stores WHERE id=?").bind(sid).first()});
+      const saved = await env.DB.prepare("SELECT * FROM stores WHERE id=? AND merchant_id=?").bind(sid,merchant.id).first();
+      const expected = Object.fromEntries(["name","slug",...fields].map((key,i)=>[key,vals[i]]));
+      const mismatches = saved ? Object.entries(expected).filter(([key,value])=>String(saved[key] ?? "") !== value).map(([key])=>key) : ["store"];
+      if (!saved || mismatches.length) {
+        console.error("STORE_UPDATE_VERIFY_FAILED", { storeId: sid, merchantId: merchant.id, mismatches });
+        return json({error:"وصل طلب الحفظ لكن تعذّر تأكيد تخزين كل البيانات. الحقول غير المحفوظة: "+mismatches.join(", ")},500);
+      }
+      return json({message:"تم حفظ بيانات المتجر والتحقق منها بنجاح",store:saved});
     }
   }
   if (path === "/api/purchases") {
