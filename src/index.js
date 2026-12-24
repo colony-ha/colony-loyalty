@@ -104,6 +104,73 @@ async function handleLogin(request, env) {
     merchant: { id: merchant.id, email: merchant.email, username: merchant.username, phone: merchant.phone,
       status: merchant.status, created_at: merchant.created_at } });
 }
+
+async function requireActiveMerchant(request, env) {
+  const auth = await getAuthenticatedMerchant(request, env);
+  if (!auth) return { error: json({ error: "Unauthenticated" }, 401) };
+  if (auth.merchant.status !== "active") return { error: json({ error: "Account is not active" }, 403) };
+  const sub = await env.DB.prepare("SELECT plan, expires_at, status FROM subscriptions WHERE merchant_id = ? ORDER BY created_at DESC LIMIT 1")
+    .bind(auth.merchant.id).first();
+  const now = Math.floor(Date.now() / 1000);
+  if (!sub || sub.status !== "active" || (sub.expires_at && Number(sub.expires_at) <= now)) {
+    return { error: json({ error: "An active subscription is required" }, 403) };
+  }
+  return { auth, subscription: sub };
+}
+async function handleCustomers(request, env) {
+  const access = await requireActiveMerchant(request, env);
+  if (access.error) return access.error;
+  const merchantId = access.auth.merchant.id;
+  const url = new URL(request.url);
+  if (request.method === "GET") {
+    const q = String(url.searchParams.get("q") || "").trim().slice(0, 100);
+    const pattern = "%" + q.replace(/[\\%_]/g, "\\async function handleMe(request, env) {") + "%";
+    const result = await env.DB.prepare(`SELECT id, name, phone, membership_no, points_balance, status, created_at
+      FROM customers WHERE merchant_id = ? AND (? = '' OR name LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\' OR membership_no LIKE ? ESCAPE '\\')
+      ORDER BY created_at DESC LIMIT 200`).bind(merchantId, q, pattern, pattern, pattern).all();
+    return json({ customers: result.results || [] });
+  }
+  if (request.method === "POST") {
+    const body = await readJson(request);
+    if (!body) return json({ error: "Invalid JSON" }, 400);
+    const name = String(body.name || "").trim().replace(/\\s+/g, " ");
+    const phone = String(body.phone || "").trim().replace(/[\\s()-]/g, "");
+    if (name.length < 2 || name.length > 100) return json({ error: "اسم الزبون يجب أن يكون بين حرفين و100 حرف" }, 400);
+    if (!validPhone(phone)) return json({ error: "رقم الهاتف غير صالح" }, 400);
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const membership = String(crypto.getRandomValues(new Uint16Array(1))[0] % 10000).padStart(4, "0");
+      try {
+        const id = crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO customers (id, merchant_id, name, phone, membership_no) VALUES (?, ?, ?, ?, ?)")
+          .bind(id, merchantId, name, phone, membership).run();
+        return json({ message: "تمت إضافة الزبون", customer: { id, name, phone, membership_no: membership, points_balance: 0, status: "active" } }, 201);
+      } catch (error) {
+        const message = String(error?.message || "");
+        if (/customers\\.merchant_id, customers\\.phone|UNIQUE constraint failed: customers\\.merchant_id, customers\\.phone/i.test(message))
+          return json({ error: "رقم الهاتف مسجل عندك من قبل" }, 409);
+        if (/customers\\.merchant_id, customers\\.membership_no|UNIQUE constraint failed: customers\\.merchant_id, customers\\.membership_no/i.test(message)) continue;
+        throw error;
+      }
+    }
+    return json({ error: "تعذر إنشاء رقم عضوية فريد، أعد المحاولة" }, 500);
+  }
+  const match = url.pathname.match(/^\\/api\\/customers\\/([a-f0-9-]+)(?:\\/(status))?$/i);
+  if (match && request.method === "PATCH" && match[2] === "status") {
+    const body = await readJson(request) || {};
+    if (!["active", "inactive"].includes(body.status)) return json({ error: "حالة الزبون غير صالحة" }, 400);
+    const result = await env.DB.prepare("UPDATE customers SET status = ?, updated_at = unixepoch() WHERE id = ? AND merchant_id = ?")
+      .bind(body.status, match[1], merchantId).run();
+    if (!result.meta?.changes) return json({ error: "الزبون غير موجود" }, 404);
+    return json({ message: "تم تحديث حالة الزبون" });
+  }
+  if (match && request.method === "DELETE" && !match[2]) {
+    const result = await env.DB.prepare("DELETE FROM customers WHERE id = ? AND merchant_id = ?").bind(match[1], merchantId).run();
+    if (!result.meta?.changes) return json({ error: "الزبون غير موجود" }, 404);
+    return json({ message: "تم حذف الزبون" });
+  }
+  return json({ error: "Method not allowed" }, 405);
+}
+
 async function handleMe(request, env) {
   const auth = await getAuthenticatedMerchant(request, env);
   if (!auth) return json({ error: "Unauthenticated or expired session" }, 401);
@@ -259,7 +326,7 @@ export default {
         const result = await env.DB.prepare("SELECT 1 AS ok").first();
         return json({ status: "ok", service: "colony-loyalty-api", database: result?.ok === 1 ? "connected" : "unavailable" });
       }
-      if (url.pathname === "/api/auth/register" && request.method === "POST") return await handleRegister(request, env);
+      if (url.pathname === "/api/customers" && ["GET", "POST"].includes(request.method)) return await handleCustomers(request, env);\n      if (url.pathname.match(/^\\/api\\/customers\\/[a-f0-9-]+(?:\\/status)?$/i) && ["PATCH", "DELETE"].includes(request.method)) return await handleCustomers(request, env);\n      if (url.pathname === "/api/auth/register" && request.method === "POST") return await handleRegister(request, env);
       if (url.pathname === "/api/auth/login" && request.method === "POST") return await handleLogin(request, env);
       if (url.pathname === "/api/auth/me" && request.method === "GET") return await handleMe(request, env);
       if (url.pathname === "/api/auth/profile" && request.method === "PATCH") return await handleUpdateProfile(request, env);
