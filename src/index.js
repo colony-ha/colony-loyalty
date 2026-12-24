@@ -572,12 +572,64 @@ async function handleLoyaltyApi(request, env) {
     return json({entries:rows.results||[]});
   }
   if (path === "/api/rewards") {
-    if(method==="GET"){const r=await env.DB.prepare("SELECT * FROM rewards WHERE store_id=? ORDER BY created_at DESC").bind(sid).all();return json({rewards:r.results||[]});}
-    if(method==="POST"){const b=await readJson(request)||{},name=String(b.name||"").trim(),cost=Number(b.points_cost);if(name.length<2||name.length>100||!Number.isInteger(cost)||cost<1)return json({error:"اسم المكافأة وعدد نقاط صحيح مطلوبان"},400);const id=crypto.randomUUID();await env.DB.prepare("INSERT INTO rewards (id,store_id,name,description,points_cost,reward_type,reward_value) VALUES (?,?,?,?,?,?,?)").bind(id,sid,name,String(b.description||"").slice(0,500),cost,String(b.reward_type||"gift"),String(b.reward_value||"").slice(0,100)).run();return json({message:"تمت إضافة المكافأة",id},201);}
+    const schema = await env.DB.prepare("PRAGMA table_info(rewards)").all();
+    const columns = (schema.results || []).map(column => column.name);
+    const has = name => columns.includes(name);
+    const nameCol = ["name","title","reward_name"].find(has);
+    const costCol = ["points_cost","required_points","cost"].find(has);
+    const descriptionCol = ["description","details"].find(has);
+    const valueCol = ["reward_value","value","gift_details"].find(has);
+    const activeCol = ["active","is_active","status"].find(has);
+    if (!has("id") || !has("store_id") || !nameCol || !costCol) {
+      return json({error:"بنية جدول المكافآت غير متوافقة",detail:columns.join(",")},500);
+    }
+    if (method === "GET") {
+      const sort = has("created_at") ? "created_at DESC" : has("id") ? "rowid DESC" : nameCol;
+      const result = await env.DB.prepare("SELECT * FROM rewards WHERE store_id=? ORDER BY " + sort).bind(sid).all();
+      const rewards = (result.results || []).map(row => ({
+        ...row,
+        id: row.id,
+        name: String(row[nameCol] ?? ""),
+        description: String(descriptionCol ? row[descriptionCol] ?? "" : ""),
+        points_cost: Number(row[costCol]) || 0,
+        reward_value: String(valueCol ? row[valueCol] ?? "" : ""),
+        active: activeCol ? (row[activeCol] === "active" ? 1 : Number(row[activeCol]) ? 1 : 0) : 1
+      }));
+      return json({rewards});
+    }
+    if (method === "POST") {
+      const body = await readJson(request) || {};
+      const name = String(body.name || "").trim(), cost = Number(body.points_cost);
+      if (name.length < 2 || name.length > 100 || !Number.isInteger(cost) || cost < 1)
+        return json({error:"اسم المكافأة وعدد نقاط صحيح مطلوبان"},400);
+      const values = {id:crypto.randomUUID(),store_id:sid};
+      values[nameCol] = name;
+      if (descriptionCol) values[descriptionCol] = String(body.description || "").slice(0,500);
+      values[costCol] = cost;
+      if (valueCol) values[valueCol] = String(body.reward_value || "").slice(0,200);
+      if (has("reward_type")) values.reward_type = String(body.reward_type || "gift");
+      if (activeCol) values[activeCol] = activeCol === "status" ? "active" : 1;
+      const insertColumns = Object.keys(values).filter(has);
+      const sql = "INSERT INTO rewards (" + insertColumns.join(",") + ") VALUES (" + insertColumns.map(() => "?").join(",") + ")";
+      await env.DB.prepare(sql).bind(...insertColumns.map(column => values[column])).run();
+      return json({message:"تمت إضافة المكافأة",id:values.id},201);
+    }
   }
-  const rewardMatch=path.match(/^\/api\/rewards\/([a-f0-9-]+)$/i);
-  if(rewardMatch&&method==="PATCH"){const b=await readJson(request)||{};const r=await env.DB.prepare("UPDATE rewards SET active=? WHERE id=? AND store_id=?").bind(b.active?1:0,rewardMatch[1],sid).run();return json({message:r.meta?.changes?"تم تحديث المكافأة":"المكافأة غير موجودة"});}
-  if(rewardMatch&&method==="DELETE"){await env.DB.prepare("DELETE FROM rewards WHERE id=? AND store_id=?").bind(rewardMatch[1],sid).run();return json({message:"تم حذف المكافأة"});}
+  const rewardMatch=path.match(/^\\/api\\/rewards\\/([a-f0-9-]+)$/i);
+  if(rewardMatch&&method==="PATCH"){
+    const body=await readJson(request)||{};
+    const schema=await env.DB.prepare("PRAGMA table_info(rewards)").all();
+    const columns=(schema.results||[]).map(column=>column.name);
+    const activeCol=["active","is_active","status"].find(column=>columns.includes(column));
+    if(!activeCol)return json({error:"جدول المكافآت لا يحتوي على حقل الحالة"},500);
+    const value=activeCol==="status"?(body.active?"active":"inactive"):(body.active?1:0);
+    const result=await env.DB.prepare("UPDATE rewards SET "+activeCol+"=? WHERE id=? AND store_id=?").bind(value,rewardMatch[1],sid).run();
+    return json({message:result.meta?.changes?"تم تحديث المكافأة":"المكافأة غير موجودة"});
+  }
+  if(rewardMatch&&method==="DELETE"){
+    await env.DB.prepare("DELETE FROM rewards WHERE id=? AND store_id=?").bind(rewardMatch[1],sid).run();
+    return json({message:"تم حذف المكافأة"});
+  }
   if(path==="/api/rewards/redeem"&&method==="POST"){const b=await readJson(request)||{},customerId=String(b.customer_id||""),rewardId=String(b.reward_id||"");const [c,r]=await Promise.all([env.DB.prepare("SELECT id,status,points_balance FROM customers WHERE id=? AND store_id=?").bind(customerId,sid).first(),env.DB.prepare("SELECT id,name,points_cost FROM rewards WHERE id=? AND store_id=? AND active=1").bind(rewardId,sid).first()]);if(!c||c.status!=="active"||!r)return json({error:"الزبون أو المكافأة غير متاح"},404);if(Number(c.points_balance)<Number(r.points_cost))return json({error:"رصيد النقاط غير كافٍ"},400);const rid=crypto.randomUUID();const results=await env.DB.batch([env.DB.prepare("UPDATE customers SET points_balance=points_balance-?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active' AND points_balance>=?").bind(r.points_cost,customerId,sid,r.points_cost),env.DB.prepare("INSERT INTO redemptions (id,store_id,customer_id,reward_id,points_spent) VALUES (?,?,?,?,?)").bind(rid,sid,customerId,rewardId,r.points_cost),env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,type,points,description) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,"redeem",-r.points_cost,"استبدال مكافأة: "+r.name)]);if(!results[0]?.meta?.changes)return json({error:"رصيد النقاط غير كافٍ"},409);return json({message:"تم تسليم المكافأة وخصم النقاط"});}
   if(path==="/api/offers"){
     if(method==="GET"){const r=await env.DB.prepare("SELECT * FROM offers WHERE store_id=? ORDER BY created_at DESC").bind(sid).all();return json({offers:r.results||[]});}
