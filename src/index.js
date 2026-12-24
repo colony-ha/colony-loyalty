@@ -348,8 +348,8 @@ async function handleLoyaltyApi(request, env) {
     if (method === "GET" && !sub) {
       const [settings,rewards,offers,rating] = await Promise.all([
         env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id = ?").bind(store.id).first(),
-        env.DB.prepare("SELECT id,name,description,points_cost,reward_type,reward_value FROM rewards WHERE store_id = ? AND active = 1 ORDER BY points_cost").bind(store.id).all(),
-        env.DB.prepare("SELECT id,title,description,offer_type,bonus_points,terms,ends_at FROM offers WHERE store_id = ? AND active = 1 AND (starts_at IS NULL OR starts_at <= unixepoch()) AND (ends_at IS NULL OR ends_at > unixepoch()) ORDER BY created_at DESC").bind(store.id).all(),
+        env.DB.prepare("SELECT id,title AS name,description,required_points AS points_cost,reward_type,reward_value FROM rewards WHERE store_id = ? AND status = 'active' ORDER BY required_points").bind(store.id).all(),
+        env.DB.prepare("SELECT id,title,description,type AS offer_type,bonus_points,conditions AS terms,expires_at AS ends_at FROM offers WHERE store_id = ? AND status = 'active' AND (starts_at IS NULL OR starts_at <= unixepoch()) AND (expires_at IS NULL OR expires_at > unixepoch()) ORDER BY created_at DESC").bind(store.id).all(),
         env.DB.prepare("SELECT COUNT(*) AS count, ROUND(AVG(rating),1) AS average FROM reviews WHERE store_id = ?").bind(store.id).first()
       ]);
       return json({store,settings:settings||{points_per_amount:0,amount_unit:100},rewards:rewards.results||[],offers:offers.results||[],rating:rating||{count:0,average:null}});
@@ -365,9 +365,9 @@ async function handleLoyaltyApi(request, env) {
       const customer = await env.DB.prepare("SELECT id,name FROM customers WHERE store_id=? AND phone=? AND membership_code=? AND status='active' LIMIT 1")
         .bind(store.id,phone,membership).first();
       if (!customer) return json({error:"هذه الخدمة مخصصة لزبائن المتجر المسجلين. تحقق من رقم الهاتف ورقم العضوية."},403);
-      await env.DB.prepare("INSERT INTO reviews (id,store_id,reviewer_name,rating,comment) VALUES (?,?,?,?,?)")
-        .bind(crypto.randomUUID(),store.id,customer.name,rating,comment).run();
-      return json({message:"شكراً لك، تم إرسال تقييمك"});
+      await env.DB.prepare("INSERT INTO reviews (id,store_id,customer_id,rating,comment) VALUES (?,?,?,?,?) ON CONFLICT(store_id,customer_id) DO UPDATE SET rating=excluded.rating,comment=excluded.comment,updated_at=unixepoch()")
+        .bind(crypto.randomUUID(),store.id,customer.id,rating,comment).run();
+      return json({message:"شكراً لك، تم حفظ تقييمك"});
     }
   }
   const access = await loyaltyAccess(request,env);
