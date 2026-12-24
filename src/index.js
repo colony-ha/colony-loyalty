@@ -356,11 +356,11 @@ async function handleLoyaltyApi(request, env) {
     }
     if (method === "POST" && sub === "reviews") {
       const body = await readJson(request) || {};
-      const phone = String(body.phone || "").trim().replace(/[\\s()-]/g, "");
+      const phone = String(body.phone || "").trim().replace(/[\s()-]/g, "");
       const membership = String(body.membership_code || "").trim();
       const comment = String(body.comment || "").trim().slice(0,1000);
       const rating = Number(body.rating);
-      if (!validPhone(phone) || !/^\\d{4}$/.test(membership) || !Number.isInteger(rating) || rating < 1 || rating > 5)
+      if (!validPhone(phone) || !/^\d{4}$/.test(membership) || !Number.isInteger(rating) || rating < 1 || rating > 5)
         return json({error:"أدخل رقم هاتفك ورقم عضويتك الصحيحين واختر تقييماً من 1 إلى 5 نجوم"},400);
       const customer = await env.DB.prepare("SELECT id,name FROM customers WHERE store_id=? AND phone=? AND membership_code=? AND status='active' LIMIT 1")
         .bind(store.id,phone,membership).first();
@@ -372,7 +372,7 @@ async function handleLoyaltyApi(request, env) {
   }
   const access = await loyaltyAccess(request,env);
   if (access.response) return access.response;
-  const {store}=access, sid=store.id;
+  const {store,merchant}=access, sid=store.id;
   if (path === "/api/loyalty/settings") {
     if (method === "GET") {
       await env.DB.prepare("INSERT OR IGNORE INTO loyalty_settings (id,store_id,points_per_amount,amount_unit,created_at,updated_at) VALUES (?,?,0,100,unixepoch(),unixepoch())").bind(crypto.randomUUID(),sid).run();
