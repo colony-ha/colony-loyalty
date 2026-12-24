@@ -348,7 +348,7 @@ async function handleLoyaltyApi(request, env) {
     if (method === "GET" && !sub) {
       const [settings,rewards,offers,rating] = await Promise.all([
         env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id = ?").bind(store.id).first(),
-        env.DB.prepare("SELECT id,title AS name,description,required_points AS points_cost,reward_type,reward_value FROM rewards WHERE store_id = ? AND status = 'active' ORDER BY required_points").bind(store.id).all(),
+        env.DB.prepare("SELECT id,name,description,points_cost,reward_type,reward_value FROM rewards WHERE store_id = ? AND status = 'active' ORDER BY points_cost").bind(store.id).all(),
         env.DB.prepare("SELECT id,title,description,type AS offer_type,bonus_points,conditions AS terms,expires_at AS ends_at FROM offers WHERE store_id = ? AND status = 'active' AND (starts_at IS NULL OR starts_at <= unixepoch()) AND (expires_at IS NULL OR expires_at > unixepoch()) ORDER BY created_at DESC").bind(store.id).all(),
         env.DB.prepare("SELECT COUNT(*) AS count, ROUND(AVG(rating),1) AS average FROM reviews WHERE store_id = ?").bind(store.id).first()
       ]);
@@ -365,7 +365,7 @@ async function handleLoyaltyApi(request, env) {
       if (!customer) return json({error:"لم نعثر على عضوية مطابقة. تحقق من رقم الهاتف ورقم العضوية."},404);
       const [history,rewards] = await Promise.all([
         env.DB.prepare("SELECT type,points,description,created_at FROM points_ledger WHERE store_id=? AND customer_id=? ORDER BY created_at DESC LIMIT 20").bind(store.id,customer.id).all(),
-        env.DB.prepare("SELECT title AS name,description,required_points AS points_cost,reward_value FROM rewards WHERE store_id=? AND status='active' ORDER BY required_points").bind(store.id).all()
+        env.DB.prepare("SELECT name,description,points_cost,reward_value FROM rewards WHERE store_id=? AND status='active' ORDER BY points_cost").bind(store.id).all()
       ]);
       return json({customer:{name:customer.name,points_balance:Number(customer.points_balance)||0},history:history.results||[],rewards:rewards.results||[]});
     }
