@@ -686,6 +686,8 @@ async function handleLoyaltyApi(request, env) {
         if(startCol)values[startCol]=start;
         if(endCol)values[endCol]=end;
         if(activeCol)values[activeCol]=activeCol==="status"?"active":1;
+        if(has("created_at"))values.created_at=Math.floor(Date.now()/1000);
+        if(has("updated_at"))values.updated_at=Math.floor(Date.now()/1000);
         const missingRequired=info.filter(column=>column.notnull&&!column.dflt_value&&!column.pk&&!Object.prototype.hasOwnProperty.call(values,column.name));
         if(missingRequired.length)return json({error:"جدول العروض يحتوي حقولاً إلزامية غير معروفة",detail:missingRequired.map(column=>column.name).join(",")},500);
         const insertColumns=Object.keys(values).filter(has);
