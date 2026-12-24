@@ -79,16 +79,29 @@ async function handleRegister(request, env) {
   if (!validUsername(username)) return json({ error: "Username must be 3-30 characters: letters, numbers, dot, underscore or hyphen" }, 400);
   if (!validPhone(phone)) return json({ error: "Invalid phone number" }, 400);
   if (password.length < 8 || password.length > 128) return json({ error: "Password must be between 8 and 128 characters" }, 400);
-  const id = crypto.randomUUID(), passwordHash = await hashPassword(password);
+  const id = crypto.randomUUID(), storeId = crypto.randomUUID(), passwordHash = await hashPassword(password);
+  let storeSlug = username;
+  const slugExists = await env.DB.prepare("SELECT id FROM stores WHERE slug = ? LIMIT 1").bind(storeSlug).first();
+  if (slugExists) storeSlug = `${username}-${crypto.randomUUID().slice(0, 8)}`;
   try {
-    await env.DB.prepare(`INSERT INTO merchants (id, email, username, phone, password_hash, status)
-      VALUES (?, ?, ?, ?, ?, 'pending')`).bind(id, email, username, phone, passwordHash).run();
-  } catch { return json({ error: "Email, username or phone is already registered" }, 409); }
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO merchants (id, email, username, phone, password_hash, status)
+        VALUES (?, ?, ?, ?, ?, 'pending')`).bind(id, email, username, phone, passwordHash),
+      env.DB.prepare("INSERT INTO stores (id, merchant_id, name, slug) VALUES (?, ?, ?, ?)")
+        .bind(storeId, id, username, storeSlug)
+    ]);
+  } catch (error) {
+    const message = String(error?.message || "");
+    if (/UNIQUE constraint failed/i.test(message))
+      return json({ error: "Email, username, phone or store address is already registered" }, 409);
+    throw error;
+  }
   try {
     const session = await createSession(env, id);
-    return json({ message: "Account created. Your account is awaiting activation.", token: session.token,
-      expires_at: session.expiresAt, merchant: { id, email, username, phone, status: "pending" } }, 201);
-  } catch { return json({ error: "Account created, but session creation failed. Please sign in." }, 500); }
+    return json({ message: "Account and store created. Your account is awaiting activation.", token: session.token,
+      expires_at: session.expiresAt, merchant: { id, email, username, phone, status: "pending" },
+      store: { id: storeId, name: username, slug: storeSlug } }, 201);
+  } catch { return json({ error: "Account and store created, but session creation failed. Please sign in." }, 500); }
 }
 async function handleLogin(request, env) {
   const body = await readJson(request);
