@@ -365,7 +365,7 @@ async function handleLoyaltyApi(request, env) {
       if (!customer) return json({error:"لم نعثر على عضوية مطابقة. تحقق من رقم الهاتف ورقم العضوية."},404);
       const [history,rewards] = await Promise.all([
         env.DB.prepare("SELECT type,points,description,created_at FROM points_ledger WHERE store_id=? AND customer_id=? ORDER BY created_at DESC LIMIT 20").bind(store.id,customer.id).all(),
-        env.DB.prepare("SELECT name,description,points_cost,reward_value FROM rewards WHERE store_id=? AND status='active' ORDER BY points_cost").bind(store.id).all()
+        env.DB.prepare("SELECT title AS name,description,required_points AS points_cost,reward_value FROM rewards WHERE store_id=? AND status='active' ORDER BY required_points").bind(store.id).all()
       ]);
       return json({customer:{name:customer.name,points_balance:Number(customer.points_balance)||0},history:history.results||[],rewards:rewards.results||[]});
     }
