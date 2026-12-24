@@ -638,8 +638,62 @@ async function handleLoyaltyApi(request, env) {
   if(path==="/api/rewards/redeem"&&method==="POST"){const b=await readJson(request)||{},customerId=String(b.customer_id||""),rewardId=String(b.reward_id||"");const [c,r]=await Promise.all([env.DB.prepare("SELECT id,status,points_balance FROM customers WHERE id=? AND store_id=?").bind(customerId,sid).first(),env.DB.prepare("SELECT id,name,points_cost FROM rewards WHERE id=? AND store_id=? AND active=1").bind(rewardId,sid).first()]);if(!c||c.status!=="active"||!r)return json({error:"الزبون أو المكافأة غير متاح"},404);if(Number(c.points_balance)<Number(r.points_cost))return json({error:"رصيد النقاط غير كافٍ"},400);const rid=crypto.randomUUID();const results=await env.DB.batch([env.DB.prepare("UPDATE customers SET points_balance=points_balance-?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active' AND points_balance>=?").bind(r.points_cost,customerId,sid,r.points_cost),env.DB.prepare("INSERT INTO redemptions (id,store_id,customer_id,reward_id,points_spent) VALUES (?,?,?,?,?)").bind(rid,sid,customerId,rewardId,r.points_cost),env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,type,points,description) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,"redeem",-r.points_cost,"استبدال مكافأة: "+r.name)]);if(!results[0]?.meta?.changes)return json({error:"رصيد النقاط غير كافٍ"},409);return json({message:"تم تسليم المكافأة وخصم النقاط"});}
   if(path==="/api/offers"){
     try {
-      if(method==="GET"){const r=await env.DB.prepare("SELECT * FROM offers WHERE store_id=? ORDER BY created_at DESC").bind(sid).all();return json({offers:r.results||[]});}
-      if(method==="POST"){const b=await readJson(request)||{},title=String(b.title||"").trim(),type=String(b.offer_type||"gift");if(title.length<2||title.length>120||!["gift","bonus_points"].includes(type))return json({error:"بيانات العرض غير صالحة"},400);const start=b.starts_at?Math.floor(new Date(b.starts_at).getTime()/1000):null,end=b.ends_at?Math.floor(new Date(b.ends_at).getTime()/1000):null;if((b.starts_at&&!Number.isFinite(start))||(b.ends_at&&!Number.isFinite(end)))return json({error:"تاريخ العرض غير صالح"},400);if(end&&start&&end<=start)return json({error:"تاريخ نهاية العرض يجب أن يكون بعد بدايته"},400);const id=crypto.randomUUID();await env.DB.prepare("INSERT INTO offers (id,store_id,title,description,offer_type,bonus_points,terms,starts_at,ends_at) VALUES (?,?,?,?,?,?,?,?,?)").bind(id,sid,title,String(b.description||"").slice(0,500),type,Math.max(0,Math.floor(Number(b.bonus_points)||0)),String(b.terms||"").slice(0,500),start,end).run();return json({message:"تم إنشاء العرض"},201);}
+      const schema = await env.DB.prepare("PRAGMA table_info(offers)").all();
+      const info = schema.results || [];
+      const columns = info.map(column => column.name);
+      const has = name => columns.includes(name);
+      const pick = names => names.find(has);
+      const titleCol = pick(["title","name","offer_title"]);
+      const descriptionCol = pick(["description","details"]);
+      const typeCol = pick(["offer_type","type","kind"]);
+      const pointsCol = pick(["bonus_points","points","extra_points"]);
+      const termsCol = pick(["terms","conditions","eligibility"]);
+      const startCol = pick(["starts_at","start_date","starts_on"]);
+      const endCol = pick(["ends_at","end_date","ends_on"]);
+      const activeCol = pick(["active","is_active","status"]);
+      if (!has("id") || !has("store_id") || !titleCol) {
+        return json({error:"بنية جدول العروض غير متوافقة",detail:columns.join(",")},500);
+      }
+      if(method==="GET"){
+        const sort = has("created_at") ? "created_at DESC" : "rowid DESC";
+        const result = await env.DB.prepare("SELECT * FROM offers WHERE store_id=? ORDER BY "+sort).bind(sid).all();
+        const offers = (result.results || []).map(row => ({
+          ...row,
+          title: String(row[titleCol] ?? ""),
+          description: String(descriptionCol ? row[descriptionCol] ?? "" : ""),
+          offer_type: String(typeCol ? row[typeCol] ?? "gift" : "gift"),
+          bonus_points: Number(pointsCol ? row[pointsCol] : 0) || 0,
+          terms: String(termsCol ? row[termsCol] ?? "" : ""),
+          starts_at: startCol ? row[startCol] ?? null : null,
+          ends_at: endCol ? row[endCol] ?? null : null,
+          active: activeCol ? (row[activeCol] === "active" ? 1 : Number(row[activeCol]) ? 1 : 0) : 1
+        }));
+        return json({offers});
+      }
+      if(method==="POST"){
+        const b=await readJson(request)||{},title=String(b.title||"").trim(),type=String(b.offer_type||"gift");
+        if(title.length<2||title.length>120||!["gift","bonus_points"].includes(type))return json({error:"بيانات العرض غير صالحة"},400);
+        const start=b.starts_at?Math.floor(new Date(b.starts_at).getTime()/1000):null;
+        const end=b.ends_at?Math.floor(new Date(b.ends_at).getTime()/1000):null;
+        if((b.starts_at&&!Number.isFinite(start))||(b.ends_at&&!Number.isFinite(end)))return json({error:"تاريخ العرض غير صالح"},400);
+        if(end&&start&&end<=start)return json({error:"تاريخ نهاية العرض يجب أن يكون بعد بدايته"},400);
+        const values={id:crypto.randomUUID(),store_id:sid};
+        values[titleCol]=title;
+        if(descriptionCol)values[descriptionCol]=String(b.description||"").slice(0,500);
+        if(typeCol)values[typeCol]=type;
+        if(pointsCol)values[pointsCol]=Math.max(0,Math.floor(Number(b.bonus_points)||0));
+        if(termsCol)values[termsCol]=String(b.terms||"").slice(0,500);
+        if(startCol)values[startCol]=start;
+        if(endCol)values[endCol]=end;
+        if(activeCol)values[activeCol]=activeCol==="status"?"active":1;
+        const missingRequired=info.filter(column=>column.notnull&&!column.dflt_value&&!column.pk&&!Object.prototype.hasOwnProperty.call(values,column.name));
+        if(missingRequired.length)return json({error:"جدول العروض يحتوي حقولاً إلزامية غير معروفة",detail:missingRequired.map(column=>column.name).join(",")},500);
+        const insertColumns=Object.keys(values).filter(has);
+        const sql="INSERT INTO offers ("+insertColumns.join(",")+") VALUES ("+insertColumns.map(()=>"?").join(",")+")";
+        await env.DB.prepare(sql).bind(...insertColumns.map(column=>values[column])).run();
+        return json({message:"تم إنشاء العرض"},201);
+      }
+      return json({error:"Method not allowed"},405);
     } catch(error) {
       console.error("OFFERS_API_ERROR",error?.stack||error?.message||String(error));
       return json({error:"فشل التعامل مع العروض",detail:String(error?.message||error).slice(0,220)},500);
