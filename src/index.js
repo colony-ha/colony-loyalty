@@ -121,13 +121,16 @@ async function handleCustomers(request, env) {
   const access = await requireActiveMerchant(request, env);
   if (access.error) return access.error;
   const merchantId = access.auth.merchant.id;
+  const store = await env.DB.prepare("SELECT id FROM stores WHERE merchant_id = ? LIMIT 1").bind(merchantId).first();
+  if (!store) return json({ error: "لم يتم إنشاء متجر لهذا الحساب بعد" }, 404);
+  const storeId = store.id;
   const url = new URL(request.url);
   if (request.method === "GET") {
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 100);
     const pattern = "%" + q + "%";
-    const result = await env.DB.prepare(`SELECT id, name, phone, membership_no, points_balance, status, created_at
-      FROM customers WHERE merchant_id = ? AND (? = '' OR name LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\' OR membership_no LIKE ? ESCAPE '\\')
-      ORDER BY created_at DESC LIMIT 200`).bind(merchantId, q, pattern, pattern, pattern).all();
+    const result = await env.DB.prepare(`SELECT id, name, phone, membership_code, points_balance, status, created_at
+      FROM customers WHERE store_id = ? AND (? = '' OR name LIKE ? OR phone LIKE ? OR membership_code LIKE ?)
+      ORDER BY created_at DESC LIMIT 200`).bind(storeId, q, pattern, pattern, pattern).all();
     return json({ customers: result.results || [] });
   }
   if (request.method === "POST") {
@@ -141,14 +144,14 @@ async function handleCustomers(request, env) {
       const membership = String(crypto.getRandomValues(new Uint16Array(1))[0] % 10000).padStart(4, "0");
       try {
         const id = crypto.randomUUID();
-        await env.DB.prepare("INSERT INTO customers (id, merchant_id, name, phone, membership_no) VALUES (?, ?, ?, ?, ?)")
-          .bind(id, merchantId, name, phone, membership).run();
-        return json({ message: "تمت إضافة الزبون", customer: { id, name, phone, membership_no: membership, points_balance: 0, status: "active" } }, 201);
+        await env.DB.prepare("INSERT INTO customers (id, store_id, name, phone, membership_code) VALUES (?, ?, ?, ?, ?)")
+          .bind(id, storeId, name, phone, membership).run();
+        return json({ message: "تمت إضافة الزبون", customer: { id, name, phone, membership_code: membership, points_balance: 0, status: "active" } }, 201);
       } catch (error) {
         const message = String(error?.message || "");
-        if (/customers\\.merchant_id, customers\\.phone|UNIQUE constraint failed: customers\\.merchant_id, customers\\.phone/i.test(message))
+        if (/UNIQUE constraint failed: customers\.store_id, customers\.phone/i.test(message))
           return json({ error: "رقم الهاتف مسجل عندك من قبل" }, 409);
-        if (/customers\\.merchant_id, customers\\.membership_no|UNIQUE constraint failed: customers\\.merchant_id, customers\\.membership_no/i.test(message)) continue;
+        if (/UNIQUE constraint failed: customers\.store_id, customers\.membership_code/i.test(message)) continue;
         throw error;
       }
     }
@@ -157,14 +160,14 @@ async function handleCustomers(request, env) {
   const match = url.pathname.match(/^\\/api\\/customers\\/([a-f0-9-]+)(?:\\/(status))?$/i);
   if (match && request.method === "PATCH" && match[2] === "status") {
     const body = await readJson(request) || {};
-    if (!["active", "inactive"].includes(body.status)) return json({ error: "حالة الزبون غير صالحة" }, 400);
-    const result = await env.DB.prepare("UPDATE customers SET status = ?, updated_at = unixepoch() WHERE id = ? AND merchant_id = ?")
-      .bind(body.status, match[1], merchantId).run();
+    if (!["active", "disabled"].includes(body.status)) return json({ error: "حالة الزبون غير صالحة" }, 400);
+    const result = await env.DB.prepare("UPDATE customers SET status = ?, updated_at = unixepoch() WHERE id = ? AND store_id = ?")
+      .bind(body.status, match[1], storeId).run();
     if (!result.meta?.changes) return json({ error: "الزبون غير موجود" }, 404);
     return json({ message: "تم تحديث حالة الزبون" });
   }
   if (match && request.method === "DELETE" && !match[2]) {
-    const result = await env.DB.prepare("DELETE FROM customers WHERE id = ? AND merchant_id = ?").bind(match[1], merchantId).run();
+    const result = await env.DB.prepare("DELETE FROM customers WHERE id = ? AND store_id = ?").bind(match[1], storeId).run();
     if (!result.meta?.changes) return json({ error: "الزبون غير موجود" }, 404);
     return json({ message: "تم حذف الزبون" });
   }
