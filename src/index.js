@@ -368,15 +368,15 @@ async function handleLoyaltyApi(request, env) {
   const {store}=access, sid=store.id;
   if (path === "/api/loyalty/settings") {
     if (method === "GET") {
-      await env.DB.prepare("INSERT OR IGNORE INTO loyalty_settings (store_id,points_per_amount,amount_unit,currency) VALUES (?,0,100,'DZD')").bind(sid).run();
+      await env.DB.prepare("INSERT OR IGNORE INTO loyalty_settings (id,store_id,points_per_amount,amount_unit,created_at,updated_at) VALUES (?,?,0,100,unixepoch(),unixepoch())").bind(crypto.randomUUID(),sid).run();
       const row=await env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id=?").bind(sid).first();
       return json({settings:row||{points_per_amount:0,amount_unit:100}});
     }
     if (method === "PATCH") {
       const b=await readJson(request)||{}, rate=Number(b.points_per_amount), unit=Number(b.amount_unit);
       if (!Number.isFinite(rate)||rate<0||rate>100000||!Number.isInteger(unit)||unit<1||unit>100000000) return json({error:"إعدادات النقاط غير صالحة"},400);
-      await env.DB.prepare("INSERT INTO loyalty_settings (store_id,points_per_amount,amount_unit,currency) VALUES (?,?,?,'DZD') ON CONFLICT(store_id) DO UPDATE SET points_per_amount=excluded.points_per_amount,amount_unit=excluded.amount_unit,updated_at=unixepoch()")
-        .bind(sid,rate,unit).run();
+      await env.DB.prepare("INSERT INTO loyalty_settings (id,store_id,points_per_amount,amount_unit,created_at,updated_at) VALUES (?,?,?,?,unixepoch(),unixepoch()) ON CONFLICT(store_id) DO UPDATE SET points_per_amount=excluded.points_per_amount,amount_unit=excluded.amount_unit,updated_at=unixepoch()")
+        .bind(crypto.randomUUID(),sid,rate,unit).run();
       return json({message:"تم حفظ قاعدة النقاط"});
     }
   }
