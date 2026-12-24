@@ -20,6 +20,7 @@
     form{display:grid;gap:13px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:grid;gap:6px}.field label{font-size:12px;color:#c4cedb}.field input,.field select,.field textarea{width:100%;min-height:47px;padding:11px 13px;border:1px solid #354356;border-radius:10px;background:#0a1019;color:var(--text);font:inherit;font-size:13px;outline:none}.field textarea{min-height:105px;resize:vertical}.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
     button{min-height:48px;padding:11px 20px;border:0;border-radius:10px;background:linear-gradient(110deg,var(--accent),var(--accent2));color:#17130a;font:700 13px Tahoma,Arial,sans-serif;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
     .notice{min-height:24px;margin:0;color:var(--muted);font-size:13px}.notice.error{color:var(--danger)}.notice.success{color:var(--success)}
+    .points-result{display:none;margin-top:16px;padding:18px;border:1px solid #d9b56855;border-radius:13px;background:#0b111a}.points-total{font-size:34px;font-weight:800;color:var(--accent2);margin:4px 0}.history-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #ffffff12;font-size:12px}.history-row:last-child{border:0}.points-rewards{display:grid;gap:8px;margin-top:12px}.points-reward{padding:10px;border:1px solid var(--line);border-radius:9px;font-size:12px}
     .state{min-height:300px;display:grid;place-items:center;text-align:center}.state-card{max-width:520px}.state h1{font-size:25px;margin:8px 0}.state p{color:var(--muted);font-size:14px}.loader{width:34px;height:34px;border:3px solid #344154;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 16px}@keyframes spin{to{transform:rotate(360deg)}}
     footer{text-align:center;color:#718096;font:10px Arial,sans-serif;letter-spacing:1px;padding:25px}
     @media(max-width:600px){.top{height:64px;padding:0 4%}.powered{font-size:8px}main{width:94%;margin-top:18px}.form-grid{grid-template-columns:1fr}.panel{border-radius:14px}.store-meta{display:grid;gap:5px}}
@@ -87,12 +88,49 @@
           <button id="submitReview" type="submit">إرسال التقييم</button>
           <p id="reviewMessage" class="notice" aria-live="polite"></p>
         </form>
+      </section>
+      <section class="panel" id="customerPoints">
+        <h2 class="section-title">معرفة نقاطك</h2>
+        <p style="color:var(--muted);font-size:12px;margin-top:-10px">أدخل رقم هاتفك ورقم عضويتك لمعرفة رصيد نقاطك والمكافآت المتاحة.</p>
+        <form id="pointsForm">
+          <div class="form-grid">
+            <div class="field"><label for="pointsPhone">رقم الهاتف</label><input id="pointsPhone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="رقم الهاتف المسجل"></div>
+            <div class="field"><label for="pointsMembership">رقم العضوية</label><input id="pointsMembership" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="4 أرقام"></div>
+          </div>
+          <button id="lookupPoints" type="submit">عرض نقاطي</button>
+          <p id="pointsMessage" class="notice" aria-live="polite"></p>
+        </form>
+        <div id="pointsResult" class="points-result" aria-live="polite"></div>
       </section>`;
     const offerRoot = document.getElementById("offers");
     offerRoot.innerHTML = offers.length ? offers.map(item => '<article class="item"><strong>'+esc(item.title)+'</strong><p>'+esc(item.description)+'</p><small>'+esc(item.terms)+'</small></article>').join("") : '<div class="empty">لا توجد عروض نشطة حالياً.</div>';
     const rewardRoot = document.getElementById("rewards");
     rewardRoot.innerHTML = rewards.length ? rewards.map(item => '<article class="item"><strong>'+esc(item.name)+'</strong><p>'+esc(item.description)+'</p><small>'+esc(item.points_cost)+' نقطة</small></article>').join("") : '<div class="empty">لا توجد مكافآت منشورة حالياً.</div>';
     document.getElementById("reviewForm").addEventListener("submit", submitReview);
+    document.getElementById("pointsForm").addEventListener("submit", lookupPoints);
+  }
+
+  async function lookupPoints(event) {
+    event.preventDefault();
+    const button=document.getElementById("lookupPoints"), notice=document.getElementById("pointsMessage"), result=document.getElementById("pointsResult");
+    button.disabled=true; button.textContent="جارٍ التحقق...";
+    notice.textContent=""; notice.className="notice"; result.style.display="none"; result.innerHTML="";
+    try {
+      const response=await fetch(API+"/api/public/store/"+encodeURIComponent(slug)+"/points",{
+        method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},
+        body:JSON.stringify({phone:document.getElementById("pointsPhone").value.trim(),membership_code:document.getElementById("pointsMembership").value.trim()})
+      });
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(data.error||"تعذر العثور على حسابك.");
+      const customer=data.customer||{}, history=Array.isArray(data.history)?data.history:[], rewards=Array.isArray(data.rewards)?data.rewards:[];
+      result.innerHTML='<div style="color:var(--muted);font-size:12px">مرحباً '+esc(customer.name||"")+'</div><div class="points-total">'+(Number(customer.points_balance)||0).toLocaleString("fr-DZ")+' نقطة</div><strong>رصيد نقاطك الحالي</strong>'+
+        '<h3 style="font-size:14px;margin:20px 0 6px">آخر حركات النقاط</h3>'+
+        (history.length?history.map(x=>'<div class="history-row"><span>'+esc(x.description||"حركة نقاط")+'<br><small>'+(x.created_at?new Date(Number(x.created_at)*1000).toLocaleDateString("ar-DZ"):"")+'</small></span><b style="color:'+(Number(x.points)>=0?"var(--success)":"var(--danger)")+'">'+(Number(x.points)>0?"+":"")+(Number(x.points)||0)+'</b></div>').join(""):'<div class="empty">لا توجد حركات نقاط مسجلة بعد.</div>')+
+        '<h3 style="font-size:14px;margin:20px 0 6px">المكافآت المتاحة</h3>'+
+        (rewards.length?'<div class="points-rewards">'+rewards.map(x=>'<div class="points-reward"><strong>'+esc(x.name)+'</strong><div>'+esc(x.description||"")+'</div><small>'+Number(x.points_cost||0)+' نقطة · '+esc(x.reward_value||"")+'</small></div>').join("")+'</div>':'<div class="empty">لا توجد مكافآت متاحة حالياً.</div>');
+      result.style.display="block"; notice.textContent="تم العثور على حسابك."; notice.className="notice success";
+    } catch(error) { notice.textContent=error.message||"حدث خطأ أثناء جلب النقاط."; notice.className="notice error"; }
+    finally { button.disabled=false; button.textContent="عرض نقاطي"; }
   }
 
   async function submitReview(event) {
