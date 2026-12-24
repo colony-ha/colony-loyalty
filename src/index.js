@@ -5,7 +5,7 @@ const encoder = new TextEncoder();
 function json(data, status = 200, origin = "*") {
   return Response.json(data, { status, headers: {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Vary": "Origin", "Cache-Control": "no-store"
   }});
@@ -111,6 +111,27 @@ async function handleMe(request, env) {
     WHERE merchant_id = ? ORDER BY created_at DESC LIMIT 1`).bind(auth.merchant.id).first();
   return json({ merchant: { id: auth.merchant.id, email: auth.merchant.email, username: auth.merchant.username,
     phone: auth.merchant.phone, status: auth.merchant.status, created_at: auth.merchant.created_at }, subscription: subscription || null });
+}
+async function handleUpdateProfile(request, env) {
+  const auth = await getAuthenticatedMerchant(request, env);
+  if (!auth) return json({ error: "انتهت الجلسة. سجّل الدخول من جديد." }, 401);
+  const body = await readJson(request);
+  if (!body) return json({ error: "بيانات غير صالحة" }, 400);
+  const email = normalizeIdentity(body.email);
+  const username = normalizeIdentity(body.username);
+  const phone = String(body.phone ?? "").trim().replace(/[\\s()-]/g, "");
+  if (!validEmail(email)) return json({ error: "البريد الإلكتروني غير صالح" }, 400);
+  if (!validUsername(username)) return json({ error: "اسم المستخدم يجب أن يكون من 3 إلى 30 حرفاً إنجليزياً أو أرقاماً أو . _ -" }, 400);
+  if (!validPhone(phone)) return json({ error: "رقم الهاتف غير صالح" }, 400);
+  try {
+    await env.DB.prepare("UPDATE merchants SET email = ?, username = ?, phone = ?, updated_at = unixepoch() WHERE id = ?")
+      .bind(email, username, phone, auth.merchant.id).run();
+  } catch (error) {
+    const message = String(error?.message || "");
+    if (/UNIQUE constraint failed/i.test(message)) return json({ error: "البريد الإلكتروني أو اسم المستخدم أو الهاتف مستعمل من حساب آخر" }, 409);
+    throw error;
+  }
+  return json({ message: "تم تحديث معلومات الحساب", merchant: { id: auth.merchant.id, email, username, phone, status: auth.merchant.status, created_at: auth.merchant.created_at } });
 }
 async function handleLogout(request, env) {
   const match = (request.headers.get("Authorization") || "").match(/^Bearer\s+([A-Za-z0-9_-]{30,})$/i);
@@ -240,7 +261,7 @@ export default {
       }
       if (url.pathname === "/api/auth/register" && request.method === "POST") return await handleRegister(request, env);
       if (url.pathname === "/api/auth/login" && request.method === "POST") return await handleLogin(request, env);
-      if (url.pathname === "/api/auth/me" && request.method === "GET") return await handleMe(request, env);
+      if (url.pathname === "/api/auth/me" && request.method === "GET") return await handleMe(request, env);\n      if (url.pathname === "/api/auth/profile" && request.method === "PATCH") return await handleUpdateProfile(request, env);
       if (url.pathname === "/api/auth/logout" && request.method === "POST") return await handleLogout(request, env);
       if (url.pathname === "/api/admin/login" && request.method === "POST") return await handleAdminLogin(request, env);
       if (url.pathname === "/api/admin/me" && request.method === "GET") return await handleAdminMe(request, env);
