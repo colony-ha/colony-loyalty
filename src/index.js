@@ -356,9 +356,9 @@ async function handleLoyaltyApi(request, env) {
     }
     if (method === "POST" && sub === "points") {
       const body = await readJson(request) || {};
-      const phone = String(body.phone || "").trim().replace(/[\\s()-]/g, "");
+      const phone = String(body.phone || "").trim().replace(/[\s()-]/g, "");
       const membership = String(body.membership_code || "").trim();
-      if (!validPhone(phone) || !/^\\d{4}$/.test(membership))
+      if (!validPhone(phone) || !/^\d{4}$/.test(membership))
         return json({error:"أدخل رقم الهاتف ورقم العضوية المكوّنين من 4 أرقام بشكل صحيح"},400);
       const customer = await env.DB.prepare("SELECT id,name,phone,membership_code,points_balance FROM customers WHERE store_id=? AND phone=? AND membership_code=? AND status='active' LIMIT 1")
         .bind(store.id,phone,membership).first();
