@@ -587,6 +587,13 @@ export default {
       if (adminAction && request.method === "POST") return await handleAdminMerchantAction(request, env, adminAction[1], adminAction[2]);
       const adminDelete = url.pathname.match(/^\/api\/admin\/merchants\/([a-f0-9-]+)$/i);
       if (adminDelete && request.method === "DELETE") return await handleAdminMerchantAction(request, env, adminDelete[1], "delete");
+      const publicStorePage = url.pathname.match(/^\/store\/([^/]+)\/?$/i);
+      if ((request.method === "GET" || request.method === "HEAD") && publicStorePage && env.ASSETS) {
+        const assetUrl = new URL(request.url);
+        assetUrl.pathname = "/store.html";
+        assetUrl.searchParams.set("slug", decodeURIComponent(publicStorePage[1]));
+        return await env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      }
       if ((request.method === "GET" || request.method === "HEAD") && env.ASSETS) return await env.ASSETS.fetch(request);
       return json({ error: "Not Found" }, 404);
     } catch (error) {
