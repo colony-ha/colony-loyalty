@@ -343,7 +343,7 @@ async function handleLoyaltyApi(request, env) {
   const publicMatch = path.match(/^\/api\/public\/store\/([a-z0-9._-]+)(?:\/(reviews))?$/i);
   if (publicMatch) {
     const slug = publicMatch[1], sub = publicMatch[2] || "";
-    const store = await env.DB.prepare("SELECT id,name,slug,description,phone,address,facebook,instagram,whatsapp,primary_color,secondary_color FROM stores WHERE slug = ? LIMIT 1").bind(slug).first();
+    const store = await env.DB.prepare("SELECT id,name,slug,description,phone,address,facebook,instagram,whatsapp,primary_color,secondary_color FROM stores WHERE lower(slug) = lower(?) LIMIT 1").bind(slug).first();
     if (!store) return json({error:"المتجر غير موجود"},404);
     if (method === "GET" && !sub) {
       const [settings,rewards,offers,rating] = await Promise.all([
@@ -356,10 +356,17 @@ async function handleLoyaltyApi(request, env) {
     }
     if (method === "POST" && sub === "reviews") {
       const body = await readJson(request) || {};
-      const name = String(body.name||"").trim().slice(0,80), comment = String(body.comment||"").trim().slice(0,1000), rating = Number(body.rating);
-      if (name.length < 2 || !Number.isInteger(rating) || rating < 1 || rating > 5) return json({error:"أدخل اسمك وتقييماً من 1 إلى 5 نجوم"},400);
+      const phone = String(body.phone || "").trim().replace(/[\\s()-]/g, "");
+      const membership = String(body.membership_code || "").trim();
+      const comment = String(body.comment || "").trim().slice(0,1000);
+      const rating = Number(body.rating);
+      if (!validPhone(phone) || !/^\\d{4}$/.test(membership) || !Number.isInteger(rating) || rating < 1 || rating > 5)
+        return json({error:"أدخل رقم هاتفك ورقم عضويتك الصحيحين واختر تقييماً من 1 إلى 5 نجوم"},400);
+      const customer = await env.DB.prepare("SELECT id,name FROM customers WHERE store_id=? AND phone=? AND membership_code=? AND status='active' LIMIT 1")
+        .bind(store.id,phone,membership).first();
+      if (!customer) return json({error:"هذه الخدمة مخصصة لزبائن المتجر المسجلين. تحقق من رقم الهاتف ورقم العضوية."},403);
       await env.DB.prepare("INSERT INTO reviews (id,store_id,reviewer_name,rating,comment) VALUES (?,?,?,?,?)")
-        .bind(crypto.randomUUID(),store.id,name,rating,comment).run();
+        .bind(crypto.randomUUID(),store.id,customer.name,rating,comment).run();
       return json({message:"شكراً لك، تم إرسال تقييمك"});
     }
   }
@@ -383,9 +390,14 @@ async function handleLoyaltyApi(request, env) {
   if (path === "/api/store") {
     if (method === "GET") return json({store});
     if (method === "PATCH") {
-      const b=await readJson(request)||{}, fields=["name","slug","description","phone","address","facebook","instagram","whatsapp","primary_color","secondary_color"];
-      const vals=fields.map(k=>String(b[k]??store[k]??"").trim());
-      if (vals[0].length<2||vals[0].length>100||!/^[a-z0-9][a-z0-9._-]{2,59}$/i.test(vals[1])) return json({error:"اسم المتجر أو رابطه غير صالح"},400);
+      const b=await readJson(request)||{}, fields=["description","phone","address","facebook","instagram","whatsapp","primary_color","secondary_color"];
+      let name=String(b.name??store.name??merchant.username??"").trim();
+      if(!name) name=String(store.name||merchant.username||"").trim();
+      let slug=String(b.slug??store.slug??merchant.username??"").trim().toLowerCase();
+      if(!slug) slug=String(store.slug||merchant.username||"").trim().toLowerCase();
+      if(name.length<2||name.length>100) return json({error:"اسم المتجر يجب أن يكون بين حرفين و100 حرف"},400);
+      if(!/^[a-z0-9][a-z0-9._-]{2,59}$/.test(slug)) return json({error:"رابط المتجر غير صالح. استعمل 3 أحرف إنجليزية أو أرقاماً على الأقل."},400);
+      const vals=[name,slug,...fields.map(k=>String(b[k]??store[k]??"").trim())];
       try {
         await env.DB.prepare("UPDATE stores SET name=?,slug=?,description=?,phone=?,address=?,facebook=?,instagram=?,whatsapp=?,primary_color=?,secondary_color=?,updated_at=unixepoch() WHERE id=?")
           .bind(...vals,sid).run();
