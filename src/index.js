@@ -355,16 +355,67 @@ async function handleLoyaltyApi(request, env) {
     const profile = await env.DB.prepare("SELECT description,phone,address,whatsapp,facebook,instagram,primary_color,secondary_color FROM store_profiles WHERE store_id=?").bind(storeRow.id).first();
     const store = { ...storeRow, ...(profile || {}) };
     if (method === "GET" && !sub) {
-      const results = await Promise.allSettled([
-        env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id = ?").bind(store.id).first(),
-        env.DB.prepare("SELECT id,name,description,points_cost,reward_type,reward_value FROM rewards WHERE store_id = ? AND active = 1 ORDER BY points_cost").bind(store.id).all(),
-        env.DB.prepare("SELECT id,title,description,offer_type,bonus_points,terms,starts_at,ends_at FROM offers WHERE store_id = ? AND active = 1 AND (starts_at IS NULL OR starts_at <= unixepoch()) AND (ends_at IS NULL OR ends_at > unixepoch()) ORDER BY created_at DESC").bind(store.id).all(),
-        env.DB.prepare("SELECT COUNT(*) AS count, ROUND(AVG(rating),1) AS average FROM reviews WHERE store_id = ?").bind(store.id).first()
+      const [settings, rewardSchema, offerSchema, rating] = await Promise.all([
+        env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id = ?").bind(store.id).first().catch(() => null),
+        env.DB.prepare("PRAGMA table_info(rewards)").all(),
+        env.DB.prepare("PRAGMA table_info(offers)").all(),
+        env.DB.prepare("SELECT COUNT(*) AS count, ROUND(AVG(rating),1) AS average FROM reviews WHERE store_id = ?").bind(store.id).first().catch(() => ({count:0,average:null}))
       ]);
-      const value = (index, fallback) => results[index].status === "fulfilled" ? results[index].value : fallback;
-      console.error("PUBLIC_STORE_OPTIONAL_QUERY_STATUS", results.map((item, index) => item.status === "fulfilled" ? "ok" : ["settings","rewards","offers","rating"][index] + ": " + String(item.reason?.message || item.reason)));
-      const settings = value(0, null), rewards = value(1, {results:[]}), offers = value(2, {results:[]}), rating = value(3, {count:0,average:null});
-      return json({store,settings:settings||{points_per_amount:0,amount_unit:100},rewards:rewards?.results||[],offers:offers?.results||[],rating:rating||{count:0,average:null}});
+      const rewardColumns = (rewardSchema.results || []).map(column => column.name);
+      const offerColumns = (offerSchema.results || []).map(column => column.name);
+      const pickColumn = (columns, choices) => choices.find(name => columns.includes(name));
+      const rewardName = pickColumn(rewardColumns, ["name","title","reward_name"]);
+      const rewardCost = pickColumn(rewardColumns, ["points_cost","required_points","cost"]);
+      const rewardDescription = pickColumn(rewardColumns, ["description","details"]);
+      const rewardValue = pickColumn(rewardColumns, ["reward_value","value","gift_details"]);
+      const rewardActive = pickColumn(rewardColumns, ["active","is_active","status"]);
+      const rewardRows = rewardName && rewardCost
+        ? await env.DB.prepare("SELECT * FROM rewards WHERE store_id=?").bind(store.id).all()
+        : {results:[]};
+      const rewards = (rewardRows.results || []).filter(row => !rewardActive || (rewardActive === "status" ? String(row[rewardActive]).toLowerCase() === "active" : Number(row[rewardActive]) === 1)).map(row => ({
+        id: row.id,
+        name: String(row[rewardName] ?? ""),
+        description: String(rewardDescription ? row[rewardDescription] ?? "" : ""),
+        points_cost: Number(row[rewardCost]) || 0,
+        reward_type: String(row.reward_type ?? "custom_gift"),
+        reward_value: String(rewardValue ? row[rewardValue] ?? "" : "")
+      }));
+      const offerTitle = pickColumn(offerColumns, ["title","name","offer_title"]);
+      const offerDescription = pickColumn(offerColumns, ["description","details"]);
+      const offerType = pickColumn(offerColumns, ["offer_type","type","kind"]);
+      const offerPoints = pickColumn(offerColumns, ["bonus_points","points","extra_points"]);
+      const offerTerms = pickColumn(offerColumns, ["terms","conditions","eligibility"]);
+      const offerStart = pickColumn(offerColumns, ["starts_at","start_date","starts_on"]);
+      const offerEnd = pickColumn(offerColumns, ["ends_at","end_date","ends_on"]);
+      const offerActive = pickColumn(offerColumns, ["active","is_active","status"]);
+      const offerSort = offerColumns.includes("created_at") ? "created_at DESC" : "rowid DESC";
+      const offerRows = offerTitle
+        ? await env.DB.prepare("SELECT * FROM offers WHERE store_id=? ORDER BY " + offerSort).bind(store.id).all()
+        : {results:[]};
+      const now = Math.floor(Date.now()/1000);
+      const toTimestamp = value => {
+        if (value == null || value === "") return null;
+        const numeric = Number(value);
+        if (Number.isFinite(numeric) && numeric > 0) return numeric > 100000000000 ? Math.floor(numeric/1000) : numeric;
+        const parsed = Date.parse(String(value));
+        return Number.isFinite(parsed) ? Math.floor(parsed/1000) : null;
+      };
+      const offers = (offerRows.results || []).filter(row => {
+        if (offerActive && !(offerActive === "status" ? String(row[offerActive]).toLowerCase() === "active" : Number(row[offerActive]) === 1)) return false;
+        const start = toTimestamp(offerStart ? row[offerStart] : null);
+        const end = toTimestamp(offerEnd ? row[offerEnd] : null);
+        return (start == null || start <= now) && (end == null || end > now);
+      }).map(row => ({
+        id: row.id,
+        title: String(row[offerTitle] ?? ""),
+        description: String(offerDescription ? row[offerDescription] ?? "" : ""),
+        offer_type: String(offerType ? row[offerType] ?? "gift" : "gift"),
+        bonus_points: Number(offerPoints ? row[offerPoints] : 0) || 0,
+        terms: String(offerTerms ? row[offerTerms] ?? "" : ""),
+        starts_at: offerStart ? row[offerStart] ?? null : null,
+        ends_at: offerEnd ? row[offerEnd] ?? null : null
+      }));
+      return json({store,settings:settings||{points_per_amount:0,amount_unit:100},rewards,offers,rating:rating||{count:0,average:null}});
     }
     if (method === "POST" && sub === "points") {
       let lookupStage = "validation";
