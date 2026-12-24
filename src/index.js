@@ -608,7 +608,7 @@ async function handleLoyaltyApi(request, env) {
       if (descriptionCol) values[descriptionCol] = String(body.description || "").slice(0,500);
       values[costCol] = cost;
       if (valueCol) values[valueCol] = String(body.reward_value || "").slice(0,200);
-      if (has("reward_type")) values.reward_type = String(body.reward_type || "gift");
+      if (has("reward_type")) { const allowedTypes = ["percentage_discount", "free_product", "free_service", "fixed_discount", "custom_gift"]; const requestedType = String(body.reward_type || "custom_gift"); values.reward_type = requestedType === "gift" || !allowedTypes.includes(requestedType) ? "custom_gift" : requestedType; }
       if (activeCol) values[activeCol] = activeCol === "status" ? "active" : 1;
       const insertColumns = Object.keys(values).filter(has);
       const sql = "INSERT INTO rewards (" + insertColumns.join(",") + ") VALUES (" + insertColumns.map(() => "?").join(",") + ")";
