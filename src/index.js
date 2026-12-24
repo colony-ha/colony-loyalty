@@ -347,12 +347,12 @@ async function handleLoyaltyApi(request, env) {
     if (!store) return json({error:"المتجر غير موجود"},404);
     if (method === "GET" && !sub) {
       const [settings,rewards,offers,rating] = await Promise.all([
-        env.DB.prepare("SELECT points_per_amount,amount_unit,currency FROM loyalty_settings WHERE store_id = ?").bind(store.id).first(),
+        env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id = ?").bind(store.id).first(),
         env.DB.prepare("SELECT id,name,description,points_cost,reward_type,reward_value FROM rewards WHERE store_id = ? AND active = 1 ORDER BY points_cost").bind(store.id).all(),
         env.DB.prepare("SELECT id,title,description,offer_type,bonus_points,terms,ends_at FROM offers WHERE store_id = ? AND active = 1 AND (starts_at IS NULL OR starts_at <= unixepoch()) AND (ends_at IS NULL OR ends_at > unixepoch()) ORDER BY created_at DESC").bind(store.id).all(),
         env.DB.prepare("SELECT COUNT(*) AS count, ROUND(AVG(rating),1) AS average FROM reviews WHERE store_id = ?").bind(store.id).first()
       ]);
-      return json({store,settings:settings||{points_per_amount:0,amount_unit:100,currency:"DZD"},rewards:rewards.results||[],offers:offers.results||[],rating:rating||{count:0,average:null}});
+      return json({store,settings:settings||{points_per_amount:0,amount_unit:100},rewards:rewards.results||[],offers:offers.results||[],rating:rating||{count:0,average:null}});
     }
     if (method === "POST" && sub === "reviews") {
       const body = await readJson(request) || {};
@@ -403,7 +403,7 @@ async function handleLoyaltyApi(request, env) {
       if (!Number.isFinite(amount)||amount<=0||amount>1000000000) return json({error:"قيمة الشراء غير صالحة"},400);
       const customer=await env.DB.prepare("SELECT id,status FROM customers WHERE id=? AND store_id=?").bind(customerId,sid).first();
       if (!customer||customer.status!=="active") return json({error:"الزبون غير موجود أو ملفه معطل"},404);
-      await env.DB.prepare("INSERT OR IGNORE INTO loyalty_settings (store_id,points_per_amount,amount_unit,currency) VALUES (?,0,100,'DZD')").bind(sid).run();
+      await env.DB.prepare("INSERT OR IGNORE INTO loyalty_settings (id,store_id,points_per_amount,amount_unit,created_at,updated_at) VALUES (?,?,0,100,unixepoch(),unixepoch())").bind(crypto.randomUUID(),sid).run();
       const settings=await env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id=?").bind(sid).first();
       const rate=Number(settings?.points_per_amount)||0, unit=Number(settings?.amount_unit)||100;
       const points=rate>0?Math.floor(amount/unit*rate):0;
