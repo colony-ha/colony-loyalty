@@ -57,10 +57,28 @@ const el=id=>document.getElementById(id);
 function notice(message,type="error"){const n=el("profileNotice");n.textContent=message;n.className="profile-notice "+type}
 async function loadDashboard(){
  if(!token()){location.href="/login.html";return}
+ try {
+  const cached = JSON.parse(localStorage.getItem("colony_loyalty_merchant") || "null");
+  if (cached && cached.username) {
+    el("merchantName").textContent = cached.username;
+    el("headerMerchant").textContent = cached.username;
+    el("email").value = cached.email || "";
+    el("username").value = cached.username || "";
+    el("phone").value = cached.phone || "";
+  }
+ } catch {}
  try{
-  const r=await fetch("/api/auth/me",{headers:{Authorization:"Bearer "+token()}});
-  if(!r.ok)throw new Error("انتهت الجلسة أو الحساب غير متاح. سجّل الدخول مجدداً.");
-  const d=await r.json(),m=d.merchant||{};
+  const r=await fetch("/api/auth/me",{headers:{Authorization:"Bearer "+token()},cache:"no-store"});
+  const d=await r.json().catch(()=>({error:"استجابة الخادم غير صالحة"}));
+  if(!r.ok) {
+    if (r.status === 401) {
+      el("status").textContent = "انتهت الجلسة";
+      el("subscription").textContent = "يرجى تسجيل الدخول مجدداً.";
+      return;
+    }
+    throw new Error(d.error || "تعذر تحميل بيانات الحساب (" + r.status + ")");
+  }
+  const m=d.merchant||{};
   el("merchantName").textContent=m.username||"تاجر";
   el("headerMerchant").textContent=m.username||"";
   el("email").value=m.email||"";
@@ -84,7 +102,11 @@ async function loadDashboard(){
   el("accessNote").textContent=suspended?"الحساب موقوف · تواصل مع إدارة المنصة":fullAccess?(d.subscription.plan==="trial"?"الاشتراك التجريبي يتيح 100% من الوظائف المنجزة حالياً":"الاشتراك نشط · الوظائف المتوفرة متاحة"):"معاينة الأقسام متاحة · العمليات تتطلب اشتراكاً";
   window.applySiteLanguage?.(document.documentElement.lang);
   if(suspended){el("saveProfile").disabled=true}
- }catch(e){localStorage.removeItem(tokenKey);localStorage.removeItem("colony_loyalty_merchant");location.href="/login.html"}
+ }catch(e){
+  console.error("COLONY LOYALTY dashboard load:", e);
+  el("status").textContent = "تعذر تحميل بيانات الحساب";
+  el("subscription").textContent = e.message || "تحقق من الاتصال ثم أعد تحميل الصفحة.";
+ }
 }
 el("profileForm").addEventListener("submit",async e=>{
  e.preventDefault();const b=el("saveProfile");b.disabled=true;b.textContent="جارٍ الحفظ...";
