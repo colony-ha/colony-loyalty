@@ -76,9 +76,9 @@ async function loadDashboard(){
     card.classList.toggle("locked",!fullAccess);
     card.classList.toggle("unlocked",fullAccess);
     const lock=card.querySelector(".module-lock");
-    if(lock)lock.textContent=fullAccess?"✓ متاح بالكامل":"🔒 يتطلب اشتراكاً";lock.dataset.i18n=fullAccess?"availableFull":"subscriptionRequired";
+    if(lock){lock.dataset.i18n=fullAccess?"availableFull":"subscriptionRequired";lock.textContent=fullAccess?"✓ متاح بالكامل":"🔒 يتطلب اشتراكاً";}
   });
-  el("accessNote").textContent=suspended?"الحساب موقوف · تواصل مع إدارة المنصة":fullAccess?(d.subscription.plan==="trial"?"الاشتراك التجريبي يمنحك استعمال المنصة بنسبة 100%":"اشتراكك نشط · جميع الأقسام متاحة"):"معاينة الأقسام متاحة · العمليات تتطلب اشتراكاً";
+  window.applySiteLanguage?.(document.documentElement.lang);el("accessNote").textContent=suspended?"الحساب موقوف · تواصل مع إدارة المنصة":fullAccess?(d.subscription.plan==="trial"?"الاشتراك التجريبي يمنحك استعمال المنصة بنسبة 100%":"اشتراكك نشط · جميع الأقسام متاحة"):"معاينة الأقسام متاحة · العمليات تتطلب اشتراكاً";
   if(suspended){el("saveProfile").disabled=true}
  }catch(e){localStorage.removeItem(tokenKey);localStorage.removeItem("colony_loyalty_merchant");location.href="/login.html"}
 }
