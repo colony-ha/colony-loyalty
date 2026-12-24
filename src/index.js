@@ -344,8 +344,16 @@ async function handleLoyaltyApi(request, env) {
   if (publicMatch) {
     const slug = publicMatch[1], sub = publicMatch[2] || "";
     const storeRow = await env.DB.prepare("SELECT id,name,slug FROM stores WHERE lower(slug) = lower(?) LIMIT 1").bind(slug).first();
-    const store = storeRow ? { ...storeRow, description: "", phone: "", address: "", facebook: "", instagram: "", whatsapp: "", primary_color: "", secondary_color: "" } : null;
-    if (!store) return json({error:"المتجر غير موجود"},404);
+    if (!storeRow) return json({error:"المتجر غير موجود"},404);
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS store_profiles (
+      store_id TEXT PRIMARY KEY REFERENCES stores(id) ON DELETE CASCADE,
+      description TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '',
+      whatsapp TEXT NOT NULL DEFAULT '', facebook TEXT NOT NULL DEFAULT '', instagram TEXT NOT NULL DEFAULT '',
+      primary_color TEXT NOT NULL DEFAULT '', secondary_color TEXT NOT NULL DEFAULT '',
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    )`).run();
+    const profile = await env.DB.prepare("SELECT description,phone,address,whatsapp,facebook,instagram,primary_color,secondary_color FROM store_profiles WHERE store_id=?").bind(storeRow.id).first();
+    const store = { ...storeRow, ...(profile || {}) };
     if (method === "GET" && !sub) {
       const results = await Promise.allSettled([
         env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id = ?").bind(store.id).first(),
@@ -421,31 +429,39 @@ async function handleLoyaltyApi(request, env) {
     }
   }
   if (path === "/api/store") {
-    if (method === "GET") return json({store});
+    const fields=["description","phone","address","whatsapp","facebook","instagram","primary_color","secondary_color"];
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS store_profiles (
+      store_id TEXT PRIMARY KEY REFERENCES stores(id) ON DELETE CASCADE,
+      description TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '',
+      whatsapp TEXT NOT NULL DEFAULT '', facebook TEXT NOT NULL DEFAULT '', instagram TEXT NOT NULL DEFAULT '',
+      primary_color TEXT NOT NULL DEFAULT '', secondary_color TEXT NOT NULL DEFAULT '',
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    )`).run();
+    const profile = await env.DB.prepare("SELECT description,phone,address,whatsapp,facebook,instagram,primary_color,secondary_color FROM store_profiles WHERE store_id=?").bind(sid).first();
+    const currentStore = { ...store, ...(profile || {}) };
+    if (method === "GET") return json({store:currentStore});
     if (method === "PATCH") {
-      const b=await readJson(request)||{}, fields=["description","phone","address","facebook","instagram","whatsapp","primary_color","secondary_color"];
-      let name=String(b.name??store.name??merchant.username??"").trim();
-      if(!name) name=String(store.name||merchant.username||"").trim();
-      let slug=String(b.slug??store.slug??merchant.username??"").trim().toLowerCase();
-      if(!slug) slug=String(store.slug||merchant.username||"").trim().toLowerCase();
+      const b=await readJson(request)||{};
+      const name=String(b.name??store.name??merchant.username??"").trim();
+      const slug=String(b.slug??store.slug??merchant.username??"").trim().toLowerCase();
       if(name.length<2||name.length>100) return json({error:"اسم المتجر يجب أن يكون بين حرفين و100 حرف"},400);
       if(!/^[a-z0-9][a-z0-9._-]{2,59}$/.test(slug)) return json({error:"رابط المتجر غير صالح. استعمل 3 أحرف إنجليزية أو أرقاماً على الأقل."},400);
-      const vals=[name,slug,...fields.map(k=>String(b[k]??store[k]??"").trim())];
+      const vals=fields.map(k=>String(b[k]??currentStore[k]??"").trim());
       try {
-        const result = await env.DB.prepare("UPDATE stores SET name=?,slug=?,description=?,phone=?,address=?,facebook=?,instagram=?,whatsapp=?,primary_color=?,secondary_color=?,updated_at=unixepoch() WHERE id=? AND merchant_id=?")
-          .bind(...vals,sid,merchant.id).run();
-        if (Number(result.meta?.changes || 0) !== 1) {
-          console.error("STORE_UPDATE_NO_ROW", { storeId: sid, merchantId: merchant.id, changes: result.meta?.changes ?? null });
-          return json({error:"لم يتم حفظ البيانات: لم يتم تحديث سجل المتجر المرتبط بحسابك. أعد تحميل الصفحة وسجّل الدخول من جديد."},500);
-        }
+        await env.DB.prepare("UPDATE stores SET name=?,slug=? WHERE id=? AND merchant_id=?").bind(name,slug,sid,merchant.id).run();
       } catch(e) { if(/UNIQUE constraint/i.test(String(e.message))) return json({error:"رابط المتجر مستعمل من متجر آخر"},409); throw e; }
-      const saved = await env.DB.prepare("SELECT * FROM stores WHERE id=? AND merchant_id=?").bind(sid,merchant.id).first();
-      const expected = Object.fromEntries(["name","slug",...fields].map((key,i)=>[key,vals[i]]));
-      const mismatches = saved ? Object.entries(expected).filter(([key,value])=>String(saved[key] ?? "") !== value).map(([key])=>key) : ["store"];
-      if (!saved || mismatches.length) {
-        console.error("STORE_UPDATE_VERIFY_FAILED", { storeId: sid, merchantId: merchant.id, mismatches });
-        return json({error:"وصل طلب الحفظ لكن تعذّر تأكيد تخزين كل البيانات. الحقول غير المحفوظة: "+mismatches.join(", ")},500);
-      }
+      await env.DB.prepare(`INSERT INTO store_profiles (store_id,description,phone,address,whatsapp,facebook,instagram,primary_color,secondary_color,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,unixepoch())
+        ON CONFLICT(store_id) DO UPDATE SET description=excluded.description,phone=excluded.phone,address=excluded.address,
+        whatsapp=excluded.whatsapp,facebook=excluded.facebook,instagram=excluded.instagram,
+        primary_color=excluded.primary_color,secondary_color=excluded.secondary_color,updated_at=unixepoch()`)
+        .bind(sid,...vals).run();
+      const savedStore=await env.DB.prepare("SELECT id,name,slug FROM stores WHERE id=? AND merchant_id=?").bind(sid,merchant.id).first();
+      const savedProfile=await env.DB.prepare("SELECT description,phone,address,whatsapp,facebook,instagram,primary_color,secondary_color FROM store_profiles WHERE store_id=?").bind(sid).first();
+      const saved={...savedStore,...(savedProfile||{})};
+      const expected=Object.fromEntries(["name","slug",...fields].map((key,i)=>[key,[name,slug,...vals][i]]));
+      const mismatches=Object.entries(expected).filter(([key,value])=>String(saved[key]??"")!==value).map(([key])=>key);
+      if(!savedStore||mismatches.length) return json({error:"تعذّر التحقق من حفظ بيانات المتجر: "+mismatches.join(", ")},500);
       return json({message:"تم حفظ بيانات المتجر والتحقق منها بنجاح",store:saved});
     }
   }
