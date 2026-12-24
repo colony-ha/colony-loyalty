@@ -38,3 +38,5 @@ html[dir=ltr] body{font-family:Inter,Arial,sans-serif}html[dir=ltr] .hero-conten
 /* Small administrator entry in the public site footer */
 .admin-footer-link{display:inline-block;margin-top:8px;padding:4px 10px;border:1px solid rgba(201,162,74,.28);border-radius:999px;color:#a99a78;font-size:.72rem;line-height:1.4;text-decoration:none;opacity:.72;transition:opacity .2s,border-color .2s,color .2s}
 .admin-footer-link:hover{opacity:1;color:#e4c477;border-color:rgba(201,162,74,.7)}
+
+.module-card-link{text-decoration:none;color:inherit;cursor:pointer;transition:border-color .18s,transform .18s}.module-card-link:hover{border-color:#b99650;transform:translateY(-2px)}.module-card-link.module-disabled{cursor:not-allowed;opacity:.65}.module-card-link.module-disabled:hover{transform:none;border-color:var(--line)}
