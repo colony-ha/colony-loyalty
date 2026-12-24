@@ -157,7 +157,7 @@ async function handleCustomers(request, env) {
     }
     return json({ error: "تعذر إنشاء رقم عضوية فريد، أعد المحاولة" }, 500);
   }
-  const match = url.pathname.match(/^\\/api\\/customers\\/([a-f0-9-]+)(?:\\/(status))?$/i);
+  const match = url.pathname.match(/^\/api\/customers\/([a-f0-9-]+)(?:\/(status))?$/i);
   if (match && request.method === "PATCH" && match[2] === "status") {
     const body = await readJson(request) || {};
     if (!["active", "disabled"].includes(body.status)) return json({ error: "حالة الزبون غير صالحة" }, 400);
