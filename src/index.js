@@ -381,7 +381,17 @@ async function handleLoyaltyApi(request, env) {
         lookupStage = "points_history";
         const historyResult = await env.DB.prepare("SELECT type,points,description,created_at FROM points_ledger WHERE store_id=? AND customer_id=? ORDER BY created_at DESC LIMIT 20").bind(store.id,customer.id).all();
         lookupStage = "active_rewards";
-        const rewardsResult = await env.DB.prepare("SELECT name,description,points_cost,reward_value FROM rewards WHERE store_id=? AND active=1 ORDER BY points_cost").bind(store.id).all();
+        const rewardSchema = await env.DB.prepare("PRAGMA table_info(rewards)").all();
+        const rewardColumns = (rewardSchema.results || []).map(column => column.name);
+        const has = column => rewardColumns.includes(column);
+        const rewardName = has("name") ? "name" : has("title") ? "title" : has("reward_name") ? "reward_name" : null;
+        const rewardDescription = has("description") ? "description" : null;
+        const rewardCost = has("points_cost") ? "points_cost" : has("required_points") ? "required_points" : has("cost") ? "cost" : null;
+        const rewardValue = has("reward_value") ? "reward_value" : has("value") ? "value" : null;
+        if (!rewardName || !rewardCost) throw new Error("REWARDS_SCHEMA_MISMATCH: " + rewardColumns.join(","));
+        const activeFilter = has("active") ? " AND active=1" : "";
+        const rewardsSql = "SELECT " + rewardName + " AS name," + (rewardDescription || "''") + " AS description," + rewardCost + " AS points_cost," + (rewardValue || "''") + " AS reward_value FROM rewards WHERE store_id=?" + activeFilter + " ORDER BY " + rewardCost;
+        const rewardsResult = await env.DB.prepare(rewardsSql).bind(store.id).all();
         return json({customer:{name:customer.name,points_balance:Number(customer.points_balance)||0},history:historyResult.results||[],rewards:rewardsResult.results||[]});
       } catch (error) {
         console.error("PUBLIC_POINTS_LOOKUP_ERROR", error?.stack || error?.message || String(error));
