@@ -420,6 +420,38 @@ async function handleLoyaltyApi(request, env) {
       return json({message:"تم تسجيل الشراء",purchase:{id,invoice_number:invoice,amount,points_earned:points}},201);
     }
   }
+  const purchaseMatch=path.match(/^\\/api\\/purchases\\/([a-f0-9-]+)$/i);
+  if(purchaseMatch && (method==="PATCH" || method==="DELETE")){
+    const purchase=await env.DB.prepare("SELECT id,customer_id,amount,points_earned,invoice_number FROM purchases WHERE id=? AND store_id=?").bind(purchaseMatch[1],sid).first();
+    if(!purchase)return json({error:"الفاتورة غير موجودة"},404);
+    const customer=await env.DB.prepare("SELECT id,points_balance FROM customers WHERE id=? AND store_id=?").bind(purchase.customer_id,sid).first();
+    if(!customer)return json({error:"الزبون المرتبط بالفاتورة غير موجود"},404);
+    const oldPoints=Number(purchase.points_earned)||0;
+    if(method==="PATCH"){
+      const b=await readJson(request)||{},amount=Number(b.amount),note=String(b.note||"").trim().slice(0,500);
+      if(!Number.isFinite(amount)||amount<=0||amount>1000000000)return json({error:"قيمة الشراء غير صالحة"},400);
+      const settings=await env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id=?").bind(sid).first();
+      const rate=Number(settings?.points_per_amount)||0,unit=Number(settings?.amount_unit)||100;
+      const newPoints=rate>0?Math.floor(amount/unit*rate):0,delta=newPoints-oldPoints;
+      if(Number(customer.points_balance)+delta<0)return json({error:"لا يمكن تعديل الفاتورة لأن رصيد الزبون الحالي لا يكفي لتصحيح النقاط المكتسبة سابقاً"},409);
+      const statements=[
+        env.DB.prepare("UPDATE purchases SET amount=?,unit_price=?,total_amount=?,points_earned=?,note=?,updated_at=unixepoch() WHERE id=? AND store_id=?").bind(amount,amount,amount,newPoints,note,purchase.id,sid),
+        env.DB.prepare("UPDATE customers SET points_balance=points_balance+?,updated_at=unixepoch() WHERE id=? AND store_id=? AND points_balance+?>=0").bind(delta,purchase.customer_id,sid,delta)
+      ];
+      if(delta!==0)statements.push(env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,reference_id,type,points,description,created_at) VALUES (?,?,?,?,?,?,?,unixepoch())").bind(crypto.randomUUID(),sid,purchase.customer_id,purchase.id,"adjust",delta,"تصحيح نقاط الفاتورة "+purchase.invoice_number));
+      await env.DB.batch(statements);
+      return json({message:"تم تعديل الفاتورة وتحديث النقاط",purchase:{id:purchase.id,amount,points_earned:newPoints}});
+    }
+    const reversal=-oldPoints;
+    if(Number(customer.points_balance)+reversal<0)return json({error:"لا يمكن حذف الفاتورة لأن الزبون استعمل جزءاً من نقاطها. صحّح رصيد النقاط أولاً."},409);
+    const statements=[
+      env.DB.prepare("DELETE FROM purchases WHERE id=? AND store_id=?").bind(purchase.id,sid),
+      env.DB.prepare("UPDATE customers SET points_balance=points_balance+?,updated_at=unixepoch() WHERE id=? AND store_id=? AND points_balance+?>=0").bind(reversal,purchase.customer_id,sid,reversal)
+    ];
+    if(oldPoints>0)statements.push(env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,reference_id,type,points,description,created_at) VALUES (?,?,?,?,?,?,?,unixepoch())").bind(crypto.randomUUID(),sid,purchase.customer_id,purchase.id,"adjust",-oldPoints,"إلغاء نقاط الفاتورة المحذوفة "+purchase.invoice_number));
+    await env.DB.batch(statements);
+    return json({message:"تم حذف الفاتورة وإلغاء نقاطها"});
+  }
   if (path === "/api/points/redeem" && method === "POST") {
     const b=await readJson(request)||{}, customerId=String(b.customer_id||""), points=Number(b.points), note=String(b.note||"استبدال نقاط").trim().slice(0,300);
     if(!Number.isInteger(points)||points<1||points>100000000) return json({error:"عدد النقاط غير صالح"},400);
