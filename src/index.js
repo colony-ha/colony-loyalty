@@ -120,6 +120,112 @@ async function handleLogout(request, env) {
   }
   return json({ message: "Signed out" });
 }
+
+const ADMIN_SESSION_TTL_SECONDS = 60 * 60 * 12;
+function constantTimeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  let diff = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
+async function createAdminSession(env) {
+  const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const tokenHash = base64url(await sha256(token));
+  const expiresAt = Math.floor(Date.now() / 1000) + ADMIN_SESSION_TTL_SECONDS;
+  await env.DB.prepare("INSERT INTO admin_sessions (id, token_hash, expires_at) VALUES (?, ?, ?)")
+    .bind(crypto.randomUUID(), tokenHash, expiresAt).run();
+  return { token, expiresAt };
+}
+async function getAdminSession(request, env) {
+  const match = (request.headers.get("Authorization") || "").match(/^Bearer\\s+([A-Za-z0-9_-]{30,})$/i);
+  if (!match) return null;
+  const tokenHash = base64url(await sha256(match[1]));
+  return await env.DB.prepare("SELECT id, expires_at FROM admin_sessions WHERE token_hash = ? AND expires_at > ? LIMIT 1")
+    .bind(tokenHash, Math.floor(Date.now() / 1000)).first();
+}
+async function requireAdmin(request, env) {
+  const session = await getAdminSession(request, env);
+  return session ? session : null;
+}
+async function handleAdminLogin(request, env) {
+  if (!env.ADMIN_PASSWORD) return json({ error: "Admin password secret is not configured in Cloudflare." }, 503);
+  const body = await readJson(request);
+  if (!body || typeof body.password !== "string" || !constantTimeEqual(body.password, env.ADMIN_PASSWORD))
+    return json({ error: "كلمة مرور الإدارة غير صحيحة" }, 401);
+  const session = await createAdminSession(env);
+  return json({ message: "Admin signed in", token: session.token, expires_at: session.expiresAt });
+}
+async function handleAdminMe(request, env) {
+  const session = await requireAdmin(request, env);
+  if (!session) return json({ error: "Admin session expired. Please sign in again." }, 401);
+  return json({ authenticated: true, expires_at: session.expires_at });
+}
+async function handleAdminLogout(request, env) {
+  const match = (request.headers.get("Authorization") || "").match(/^Bearer\\s+([A-Za-z0-9_-]{30,})$/i);
+  if (match) {
+    const tokenHash = base64url(await sha256(match[1]));
+    await env.DB.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").bind(tokenHash).run();
+  }
+  return json({ message: "Admin signed out" });
+}
+async function handleAdminMerchants(request, env) {
+  const session = await requireAdmin(request, env);
+  if (!session) return json({ error: "غير مصرح. سجّل دخول الإدارة." }, 401);
+  const result = await env.DB.prepare(`
+    SELECT m.id, m.email, m.username, m.phone, m.status, m.created_at,
+      s.plan AS subscription_plan, s.status AS subscription_status,
+      s.starts_at AS subscription_starts_at, s.expires_at AS subscription_expires_at
+    FROM merchants m
+    LEFT JOIN subscriptions s ON s.id = (
+      SELECT s2.id FROM subscriptions s2 WHERE s2.merchant_id = m.id
+      ORDER BY s2.created_at DESC LIMIT 1
+    )
+    ORDER BY m.created_at DESC
+  `).all();
+  return json({ merchants: result.results || [] });
+}
+async function handleAdminMerchantAction(request, env, merchantId, action) {
+  const session = await requireAdmin(request, env);
+  if (!session) return json({ error: "غير مصرح. سجّل دخول الإدارة." }, 401);
+  const merchant = await env.DB.prepare("SELECT id FROM merchants WHERE id = ?").bind(merchantId).first();
+  if (!merchant) return json({ error: "حساب التاجر غير موجود" }, 404);
+  const body = await readJson(request) || {};
+  if (action === "status") {
+    const status = body.status;
+    if (!["active", "suspended", "pending"].includes(status)) return json({ error: "حالة الحساب غير صالحة" }, 400);
+    await env.DB.prepare("UPDATE merchants SET status = ? WHERE id = ?").bind(status, merchantId).run();
+    return json({ message: "تم تحديث حالة الحساب", status });
+  }
+  if (action === "password") {
+    const password = String(body.password || "");
+    if (password.length < 8 || password.length > 128) return json({ error: "كلمة المرور يجب أن تكون بين 8 و128 حرفاً" }, 400);
+    const passwordHash = await hashPassword(password);
+    await env.DB.prepare("UPDATE merchants SET password_hash = ? WHERE id = ?").bind(passwordHash, merchantId).run();
+    await env.DB.prepare("DELETE FROM auth_sessions WHERE merchant_id = ?").bind(merchantId).run();
+    return json({ message: "تم تغيير كلمة المرور وإنهاء الجلسات القديمة" });
+  }
+  if (action === "subscription") {
+    const plan = String(body.plan || "");
+    const days = Number(body.duration_days || 0);
+    if (!["monthly", "annual", "lifetime", "trial"].includes(plan)) return json({ error: "نوع الاشتراك غير صالح" }, 400);
+    if (plan === "trial" && (!Number.isInteger(days) || days < 1 || days > 3650)) return json({ error: "مدة التجربة يجب أن تكون بين يوم واحد و3650 يوماً" }, 400);
+    const now = Math.floor(Date.now() / 1000);
+    const duration = plan === "monthly" ? 30 : plan === "annual" ? 365 : plan === "trial" ? days : null;
+    const expiresAt = duration === null ? null : now + duration * 86400;
+    const status = plan === "trial" ? "trial" : "active";
+    await env.DB.prepare("INSERT INTO subscriptions (id, merchant_id, plan, starts_at, expires_at, status) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(crypto.randomUUID(), merchantId, plan, now, expiresAt, status).run();
+    await env.DB.prepare("UPDATE merchants SET status = 'active' WHERE id = ?").bind(merchantId).run();
+    return json({ message: "تم تفعيل الاشتراك", plan, status, starts_at: now, expires_at: expiresAt });
+  }
+  if (action === "delete") {
+    await env.DB.prepare("DELETE FROM merchants WHERE id = ?").bind(merchantId).run();
+    return json({ message: "تم حذف حساب التاجر" });
+  }
+  return json({ error: "Admin action not found" }, 404);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -136,6 +242,14 @@ export default {
       if (url.pathname === "/api/auth/login" && request.method === "POST") return await handleLogin(request, env);
       if (url.pathname === "/api/auth/me" && request.method === "GET") return await handleMe(request, env);
       if (url.pathname === "/api/auth/logout" && request.method === "POST") return await handleLogout(request, env);
+      if (url.pathname === "/api/admin/login" && request.method === "POST") return await handleAdminLogin(request, env);
+      if (url.pathname === "/api/admin/me" && request.method === "GET") return await handleAdminMe(request, env);
+      if (url.pathname === "/api/admin/logout" && request.method === "POST") return await handleAdminLogout(request, env);
+      if (url.pathname === "/api/admin/merchants" && request.method === "GET") return await handleAdminMerchants(request, env);
+      const adminAction = url.pathname.match(/^\\/api\\/admin\\/merchants\\/([a-f0-9-]+)\\/(subscription|status|password)$/i);
+      if (adminAction && request.method === "POST") return await handleAdminMerchantAction(request, env, adminAction[1], adminAction[2]);
+      const adminDelete = url.pathname.match(/^\\/api\\/admin\\/merchants\\/([a-f0-9-]+)$/i);
+      if (adminDelete && request.method === "DELETE") return await handleAdminMerchantAction(request, env, adminDelete[1], "delete");
       if ((request.method === "GET" || request.method === "HEAD") && env.ASSETS) return await env.ASSETS.fetch(request);
       return json({ error: "Not Found" }, 404);
     } catch { return json({ error: "Internal server error" }, 500); }
