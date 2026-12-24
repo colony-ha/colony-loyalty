@@ -615,7 +615,7 @@ async function handleLoyaltyApi(request, env) {
       return json({message:"تمت إضافة المكافأة",id:values.id},201);
     }
   }
-  const rewardMatch=path.match(/^\\/api\\/rewards\\/([a-f0-9-]+)$/i);
+  const rewardMatch=path.match(/^\/api\/rewards\/([a-f0-9-]+)$/i);
   if(rewardMatch&&method==="PATCH"){
     const body=await readJson(request)||{};
     const schema=await env.DB.prepare("PRAGMA table_info(rewards)").all();
