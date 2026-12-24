@@ -252,6 +252,9 @@ export default {
       if (adminDelete && request.method === "DELETE") return await handleAdminMerchantAction(request, env, adminDelete[1], "delete");
       if ((request.method === "GET" || request.method === "HEAD") && env.ASSETS) return await env.ASSETS.fetch(request);
       return json({ error: "Not Found" }, 404);
-    } catch { return json({ error: "Internal server error" }, 500); }
+    } catch (error) {
+      console.error("COLONY_LOYALTY_API_ERROR", error?.stack || error?.message || String(error));
+      return json({ error: "Internal server error" }, 500);
+    }
   }
 };
