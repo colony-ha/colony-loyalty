@@ -5,7 +5,7 @@ const encoder = new TextEncoder();
 function json(data, status = 200, origin = "*") {
   return Response.json(data, { status, headers: {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Vary": "Origin", "Cache-Control": "no-store"
   }});
@@ -418,9 +418,11 @@ async function handleLoyaltyApi(request, env) {
     const c=await env.DB.prepare("SELECT id,status,points_balance FROM customers WHERE id=? AND store_id=?").bind(customerId,sid).first();
     if(!c||c.status!=="active") return json({error:"الزبون غير موجود أو ملفه معطل"},404);
     if(Number(c.points_balance)<points) return json({error:"رصيد النقاط غير كافٍ"},400);
-    const upd=await env.DB.prepare("UPDATE customers SET points_balance=points_balance-?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active' AND points_balance>=?").bind(points,customerId,sid,points).run();
-    if(!upd.meta?.changes) return json({error:"رصيد النقاط غير كافٍ"},409);
-    await env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,entry_type,points,note) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,"redeem",-points,note).run();
+    const results=await env.DB.batch([
+      env.DB.prepare("UPDATE customers SET points_balance=points_balance-?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active' AND points_balance>=?").bind(points,customerId,sid,points),
+      env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,entry_type,points,note) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,"redeem",-points,note)
+    ]);
+    if(!results[0]?.meta?.changes) return json({error:"رصيد النقاط غير كافٍ"},409);
     return json({message:"تم خصم النقاط بنجاح",balance:Number(c.points_balance)-points});
   }
   if (path === "/api/points/adjust" && method === "POST") {
@@ -429,9 +431,11 @@ async function handleLoyaltyApi(request, env) {
     const c=await env.DB.prepare("SELECT id,status,points_balance FROM customers WHERE id=? AND store_id=?").bind(customerId,sid).first();
     if(!c||c.status!=="active") return json({error:"الزبون غير موجود أو ملفه معطل"},404);
     if(Number(c.points_balance)+points<0) return json({error:"لا يمكن أن يصبح الرصيد سالباً"},400);
-    const upd=await env.DB.prepare("UPDATE customers SET points_balance=points_balance+?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active' AND points_balance+?>=0").bind(points,customerId,sid,points).run();
-    if(!upd.meta?.changes) return json({error:"تعذر تعديل الرصيد"},409);
-    await env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,entry_type,points,note) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,"adjust",points,note).run();
+    const results=await env.DB.batch([
+      env.DB.prepare("UPDATE customers SET points_balance=points_balance+?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active' AND points_balance+?>=0").bind(points,customerId,sid,points),
+      env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,entry_type,points,note) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,"adjust",points,note)
+    ]);
+    if(!results[0]?.meta?.changes) return json({error:"تعذر تعديل الرصيد"},409);
     return json({message:"تم تعديل رصيد النقاط",balance:Number(c.points_balance)+points});
   }
   if (path === "/api/points/history" && method === "GET") {
@@ -445,7 +449,7 @@ async function handleLoyaltyApi(request, env) {
   const rewardMatch=path.match(/^\/api\/rewards\/([a-f0-9-]+)$/i);
   if(rewardMatch&&method==="PATCH"){const b=await readJson(request)||{};const r=await env.DB.prepare("UPDATE rewards SET active=? WHERE id=? AND store_id=?").bind(b.active?1:0,rewardMatch[1],sid).run();return json({message:r.meta?.changes?"تم تحديث المكافأة":"المكافأة غير موجودة"});}
   if(rewardMatch&&method==="DELETE"){await env.DB.prepare("DELETE FROM rewards WHERE id=? AND store_id=?").bind(rewardMatch[1],sid).run();return json({message:"تم حذف المكافأة"});}
-  if(path==="/api/rewards/redeem"&&method==="POST"){const b=await readJson(request)||{},customerId=String(b.customer_id||""),rewardId=String(b.reward_id||"");const [c,r]=await Promise.all([env.DB.prepare("SELECT id,status,points_balance FROM customers WHERE id=? AND store_id=?").bind(customerId,sid).first(),env.DB.prepare("SELECT id,name,points_cost FROM rewards WHERE id=? AND store_id=? AND active=1").bind(rewardId,sid).first()]);if(!c||c.status!=="active"||!r)return json({error:"الزبون أو المكافأة غير متاح"},404);if(Number(c.points_balance)<Number(r.points_cost))return json({error:"رصيد النقاط غير كافٍ"},400);const upd=await env.DB.prepare("UPDATE customers SET points_balance=points_balance-?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active' AND points_balance>=?").bind(r.points_cost,customerId,sid,r.points_cost).run();if(!upd.meta?.changes)return json({error:"رصيد النقاط غير كافٍ"},409);const rid=crypto.randomUUID();await env.DB.batch([env.DB.prepare("INSERT INTO redemptions (id,store_id,customer_id,reward_id,points_spent) VALUES (?,?,?,?,?)").bind(rid,sid,customerId,rewardId,r.points_cost),env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,entry_type,points,note) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,"redeem",-r.points_cost,"استبدال مكافأة: "+r.name)]);return json({message:"تم تسليم المكافأة وخصم النقاط"});}
+  if(path==="/api/rewards/redeem"&&method==="POST"){const b=await readJson(request)||{},customerId=String(b.customer_id||""),rewardId=String(b.reward_id||"");const [c,r]=await Promise.all([env.DB.prepare("SELECT id,status,points_balance FROM customers WHERE id=? AND store_id=?").bind(customerId,sid).first(),env.DB.prepare("SELECT id,name,points_cost FROM rewards WHERE id=? AND store_id=? AND active=1").bind(rewardId,sid).first()]);if(!c||c.status!=="active"||!r)return json({error:"الزبون أو المكافأة غير متاح"},404);if(Number(c.points_balance)<Number(r.points_cost))return json({error:"رصيد النقاط غير كافٍ"},400);const rid=crypto.randomUUID();const results=await env.DB.batch([env.DB.prepare("UPDATE customers SET points_balance=points_balance-?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active' AND points_balance>=?").bind(r.points_cost,customerId,sid,r.points_cost),env.DB.prepare("INSERT INTO redemptions (id,store_id,customer_id,reward_id,points_spent) VALUES (?,?,?,?,?)").bind(rid,sid,customerId,rewardId,r.points_cost),env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,entry_type,points,note) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,"redeem",-r.points_cost,"استبدال مكافأة: "+r.name)]);if(!results[0]?.meta?.changes)return json({error:"رصيد النقاط غير كافٍ"},409);return json({message:"تم تسليم المكافأة وخصم النقاط"});}
   if(path==="/api/offers"){
     if(method==="GET"){const r=await env.DB.prepare("SELECT * FROM offers WHERE store_id=? ORDER BY created_at DESC").bind(sid).all();return json({offers:r.results||[]});}
     if(method==="POST"){const b=await readJson(request)||{},title=String(b.title||"").trim(),type=String(b.offer_type||"gift");if(title.length<2||title.length>120||!["gift","bonus_points"].includes(type))return json({error:"بيانات العرض غير صالحة"},400);const start=b.starts_at?Math.floor(new Date(b.starts_at).getTime()/1000):null,end=b.ends_at?Math.floor(new Date(b.ends_at).getTime()/1000):null;if(end&&start&&end<=start)return json({error:"تاريخ نهاية العرض يجب أن يكون بعد بدايته"},400);const id=crypto.randomUUID();await env.DB.prepare("INSERT INTO offers (id,store_id,title,description,offer_type,bonus_points,terms,starts_at,ends_at) VALUES (?,?,?,?,?,?,?,?,?)").bind(id,sid,title,String(b.description||"").slice(0,500),type,Math.max(0,Math.floor(Number(b.bonus_points)||0)),String(b.terms||"").slice(0,500),start,end).run();return json({message:"تم إنشاء العرض"},201);}
@@ -473,7 +477,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
-      "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+      "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Max-Age": "86400", "Vary": "Origin"
     }});
     try {
