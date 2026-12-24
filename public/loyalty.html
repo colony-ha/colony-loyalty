@@ -25,7 +25,7 @@ async function render(){
  }else if(tab==="points"){
   const cs=await customers(),s=(await api("/api/loyalty/settings")).settings,h=(await api("/api/points/history")).entries;
   c.innerHTML=form("settingsForm",'<h3>قاعدة اكتساب النقاط</h3><div class="grid">'+field("rate","عدد النقاط المكتسبة","number")+field("unit","مقابل كل مبلغ (DA)","number")+'</div>',"حفظ القاعدة");
-  s=s||{points_per_amount:0,amount_unit:100};el("rate").value=Number(s.points_per_amount)||0;el("unit").value=Number(s.amount_unit)||100;
+  const settings=s||{points_per_amount:0,amount_unit:100};el("rate").value=Number(settings.points_per_amount)||0;el("unit").value=Number(settings.amount_unit)||100;
   c.innerHTML+=form("redeemForm",'<h3>استبدال نقاط يدوياً</h3><div class="grid"><div class="field"><label>الزبون</label><select id="rcustomer">'+cs.map(x=>'<option value="'+x.id+'">'+x.name+' · الرصيد '+x.points_balance+'</option>').join("")+'</select></div>'+field("rpoints","عدد النقاط","number")+field("rnote","السبب")+'</div>',"خصم النقاط");
   c.innerHTML+=form("adjustForm",'<h3>تعديل يدوي للرصيد (+ أو -)</h3><div class="grid"><div class="field"><label>الزبون</label><select id="acustomer">'+cs.map(x=>'<option value="'+x.id+'">'+x.name+' · الرصيد '+x.points_balance+'</option>').join("")+'</select></div>'+field("apoints","قيمة التعديل","number")+field("anote","السبب")+'</div>',"تطبيق التعديل");
   c.innerHTML+=table(["الزبون","النوع","النقاط","السبب","التاريخ"],h.map(x=>'<tr><td>'+x.customer_name+'</td><td>'+x.entry_type+'</td><td>'+x.points+'</td><td>'+x.note+'</td><td>'+new Date(x.created_at*1000).toLocaleString("ar-DZ")+'</td></tr>').join(""));
