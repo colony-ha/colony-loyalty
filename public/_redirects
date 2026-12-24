@@ -1,1 +1,1 @@
-/store/* /store.html 200
+/store/* /store.html?slug=:splat 200
