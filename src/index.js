@@ -347,13 +347,16 @@ async function handleLoyaltyApi(request, env) {
     const store = storeRow ? { ...storeRow, description: "", phone: "", address: "", facebook: "", instagram: "", whatsapp: "", primary_color: "", secondary_color: "" } : null;
     if (!store) return json({error:"المتجر غير موجود"},404);
     if (method === "GET" && !sub) {
-      const [settings,rewards,offers,rating] = await Promise.all([
+      const results = await Promise.allSettled([
         env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id = ?").bind(store.id).first(),
         env.DB.prepare("SELECT id,name,description,points_cost,reward_type,reward_value FROM rewards WHERE store_id = ? AND active = 1 ORDER BY points_cost").bind(store.id).all(),
         env.DB.prepare("SELECT id,title,description,offer_type,bonus_points,terms,starts_at,ends_at FROM offers WHERE store_id = ? AND active = 1 AND (starts_at IS NULL OR starts_at <= unixepoch()) AND (ends_at IS NULL OR ends_at > unixepoch()) ORDER BY created_at DESC").bind(store.id).all(),
         env.DB.prepare("SELECT COUNT(*) AS count, ROUND(AVG(rating),1) AS average FROM reviews WHERE store_id = ?").bind(store.id).first()
       ]);
-      return json({store,settings:settings||{points_per_amount:0,amount_unit:100},rewards:rewards.results||[],offers:offers.results||[],rating:rating||{count:0,average:null}});
+      const value = (index, fallback) => results[index].status === "fulfilled" ? results[index].value : fallback;
+      console.error("PUBLIC_STORE_OPTIONAL_QUERY_STATUS", results.map((item, index) => item.status === "fulfilled" ? "ok" : ["settings","rewards","offers","rating"][index] + ": " + String(item.reason?.message || item.reason)));
+      const settings = value(0, null), rewards = value(1, {results:[]}), offers = value(2, {results:[]}), rating = value(3, {count:0,average:null});
+      return json({store,settings:settings||{points_per_amount:0,amount_unit:100},rewards:rewards?.results||[],offers:offers?.results||[],rating:rating||{count:0,average:null}});
     }
     if (method === "POST" && sub === "points") {
       const body = await readJson(request) || {};
