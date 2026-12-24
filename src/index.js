@@ -420,7 +420,7 @@ async function handleLoyaltyApi(request, env) {
       return json({message:"تم تسجيل الشراء",purchase:{id,invoice_number:invoice,amount,points_earned:points}},201);
     }
   }
-  const purchaseMatch=path.match(/^\\/api\\/purchases\\/([a-f0-9-]+)$/i);
+  const purchaseMatch=path.match(/^\/api\/purchases\/([a-f0-9-]+)$/i);
   if(purchaseMatch && (method==="PATCH" || method==="DELETE")){
     const purchase=await env.DB.prepare("SELECT id,customer_id,amount,points_earned,invoice_number FROM purchases WHERE id=? AND store_id=?").bind(purchaseMatch[1],sid).first();
     if(!purchase)return json({error:"الفاتورة غير موجودة"},404);
