@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "colony-loyalty-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-24",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "colony-loyalty-db",
+      "database_id": "b70ae726-f81f-4ee6-8768-95d21b1fdd6a"
+    }
+  ]
+}
