@@ -124,7 +124,7 @@ async function handleCustomers(request, env) {
   const url = new URL(request.url);
   if (request.method === "GET") {
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 100);
-    const pattern = "%" + q.replace(/[\\%_]/g, "\\async function handleMe(request, env) {") + "%";
+    const pattern = "%" + q + "%";
     const result = await env.DB.prepare(`SELECT id, name, phone, membership_no, points_balance, status, created_at
       FROM customers WHERE merchant_id = ? AND (? = '' OR name LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\' OR membership_no LIKE ? ESCAPE '\\')
       ORDER BY created_at DESC LIMIT 200`).bind(merchantId, q, pattern, pattern, pattern).all();
@@ -326,7 +326,9 @@ export default {
         const result = await env.DB.prepare("SELECT 1 AS ok").first();
         return json({ status: "ok", service: "colony-loyalty-api", database: result?.ok === 1 ? "connected" : "unavailable" });
       }
-      if (url.pathname === "/api/customers" && ["GET", "POST"].includes(request.method)) return await handleCustomers(request, env);\n      if (url.pathname.match(/^\\/api\\/customers\\/[a-f0-9-]+(?:\\/status)?$/i) && ["PATCH", "DELETE"].includes(request.method)) return await handleCustomers(request, env);\n      if (url.pathname === "/api/auth/register" && request.method === "POST") return await handleRegister(request, env);
+      if (url.pathname === "/api/customers" && ["GET", "POST"].includes(request.method)) return await handleCustomers(request, env);
+      if (url.pathname.match(/^\/api\/customers\/[a-f0-9-]+(?:\/status)?$/i) && ["PATCH", "DELETE"].includes(request.method)) return await handleCustomers(request, env);
+      if (url.pathname === "/api/auth/register" && request.method === "POST") return await handleRegister(request, env);
       if (url.pathname === "/api/auth/login" && request.method === "POST") return await handleLogin(request, env);
       if (url.pathname === "/api/auth/me" && request.method === "GET") return await handleMe(request, env);
       if (url.pathname === "/api/auth/profile" && request.method === "PATCH") return await handleUpdateProfile(request, env);
