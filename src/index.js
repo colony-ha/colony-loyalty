@@ -340,7 +340,7 @@ async function loyaltyAccess(request, env) {
 }
 async function handleLoyaltyApi(request, env) {
   const url = new URL(request.url), path = url.pathname, method = request.method;
-  const publicMatch = path.match(/^\/api\/public\/store\/([a-z0-9._-]+)(?:\/(reviews))?$/i);
+  const publicMatch = path.match(/^\/api\/public\/store\/([a-z0-9._-]+)(?:\/(reviews|points))?$/i);
   if (publicMatch) {
     const slug = publicMatch[1], sub = publicMatch[2] || "";
     const store = await env.DB.prepare("SELECT id,name,slug,description,phone,address,facebook,instagram,whatsapp,primary_color,secondary_color FROM stores WHERE lower(slug) = lower(?) LIMIT 1").bind(slug).first();
@@ -353,6 +353,21 @@ async function handleLoyaltyApi(request, env) {
         env.DB.prepare("SELECT COUNT(*) AS count, ROUND(AVG(rating),1) AS average FROM reviews WHERE store_id = ?").bind(store.id).first()
       ]);
       return json({store,settings:settings||{points_per_amount:0,amount_unit:100},rewards:rewards.results||[],offers:offers.results||[],rating:rating||{count:0,average:null}});
+    }
+    if (method === "POST" && sub === "points") {
+      const body = await readJson(request) || {};
+      const phone = String(body.phone || "").trim().replace(/[\\s()-]/g, "");
+      const membership = String(body.membership_code || "").trim();
+      if (!validPhone(phone) || !/^\\d{4}$/.test(membership))
+        return json({error:"أدخل رقم الهاتف ورقم العضوية المكوّنين من 4 أرقام بشكل صحيح"},400);
+      const customer = await env.DB.prepare("SELECT id,name,phone,membership_code,points_balance FROM customers WHERE store_id=? AND phone=? AND membership_code=? AND status='active' LIMIT 1")
+        .bind(store.id,phone,membership).first();
+      if (!customer) return json({error:"لم نعثر على عضوية مطابقة. تحقق من رقم الهاتف ورقم العضوية."},404);
+      const [history,rewards] = await Promise.all([
+        env.DB.prepare("SELECT type,points,description,created_at FROM points_ledger WHERE store_id=? AND customer_id=? ORDER BY created_at DESC LIMIT 20").bind(store.id,customer.id).all(),
+        env.DB.prepare("SELECT name,description,points_cost,reward_value FROM rewards WHERE store_id=? AND status='active' ORDER BY points_cost").bind(store.id).all()
+      ]);
+      return json({customer:{name:customer.name,points_balance:Number(customer.points_balance)||0},history:history.results||[],rewards:rewards.results||[]});
     }
     if (method === "POST" && sub === "reviews") {
       const body = await readJson(request) || {};
