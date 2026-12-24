@@ -133,8 +133,8 @@ async function handleCustomers(request, env) {
   if (request.method === "POST") {
     const body = await readJson(request);
     if (!body) return json({ error: "Invalid JSON" }, 400);
-    const name = String(body.name || "").trim().replace(/\\s+/g, " ");
-    const phone = String(body.phone || "").trim().replace(/[\\s()-]/g, "");
+    const name = String(body.name || "").trim().replace(/\s+/g, " ");
+    const phone = String(body.phone || "").trim().replace(/[\s()-]/g, "");
     if (name.length < 2 || name.length > 100) return json({ error: "اسم الزبون يجب أن يكون بين حرفين و100 حرف" }, 400);
     if (!validPhone(phone)) return json({ error: "رقم الهاتف غير صالح" }, 400);
     for (let attempt = 0; attempt < 30; attempt++) {
@@ -186,7 +186,7 @@ async function handleUpdateProfile(request, env) {
   if (!body) return json({ error: "بيانات غير صالحة" }, 400);
   const email = normalizeIdentity(body.email);
   const username = normalizeIdentity(body.username);
-  const phone = String(body.phone ?? "").trim().replace(/[\\s()-]/g, "");
+  const phone = String(body.phone ?? "").trim().replace(/[\s()-]/g, "");
   if (!validEmail(email)) return json({ error: "البريد الإلكتروني غير صالح" }, 400);
   if (!validUsername(username)) return json({ error: "اسم المستخدم يجب أن يكون من 3 إلى 30 حرفاً إنجليزياً أو أرقاماً أو . _ -" }, 400);
   if (!validPhone(phone)) return json({ error: "رقم الهاتف غير صالح" }, 400);
