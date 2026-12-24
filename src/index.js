@@ -343,7 +343,8 @@ async function handleLoyaltyApi(request, env) {
   const publicMatch = path.match(/^\/api\/public\/store\/([a-z0-9._-]+)(?:\/(reviews|points))?$/i);
   if (publicMatch) {
     const slug = publicMatch[1], sub = publicMatch[2] || "";
-    const store = await env.DB.prepare("SELECT id,name,slug,description,phone,address,facebook,instagram,whatsapp,primary_color,secondary_color FROM stores WHERE lower(slug) = lower(?) LIMIT 1").bind(slug).first();
+    const storeRow = await env.DB.prepare("SELECT id,name,slug FROM stores WHERE lower(slug) = lower(?) LIMIT 1").bind(slug).first();
+    const store = storeRow ? { ...storeRow, description: "", phone: "", address: "", facebook: "", instagram: "", whatsapp: "", primary_color: "", secondary_color: "" } : null;
     if (!store) return json({error:"المتجر غير موجود"},404);
     if (method === "GET" && !sub) {
       const [settings,rewards,offers,rating] = await Promise.all([
