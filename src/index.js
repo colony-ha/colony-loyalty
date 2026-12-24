@@ -367,21 +367,25 @@ async function handleLoyaltyApi(request, env) {
       return json({store,settings:settings||{points_per_amount:0,amount_unit:100},rewards:rewards?.results||[],offers:offers?.results||[],rating:rating||{count:0,average:null}});
     }
     if (method === "POST" && sub === "points") {
+      let lookupStage = "validation";
       try {
         const body = await readJson(request) || {};
         const phone = String(body.phone || "").trim().replace(/[\s()-]/g, "");
         const membership = String(body.membership_code || "").trim();
         if (!validPhone(phone) || !/^\d{4}$/.test(membership))
           return json({error:"أدخل رقم الهاتف ورقم العضوية المكوّنين من 4 أرقام بشكل صحيح"},400);
+        lookupStage = "customer_lookup";
         const customer = await env.DB.prepare("SELECT id,name,phone,membership_code,points_balance FROM customers WHERE store_id=? AND phone=? AND membership_code=? AND status='active' LIMIT 1")
           .bind(store.id,phone,membership).first();
         if (!customer) return json({error:"لم نعثر على عضوية مطابقة. تحقق من رقم الهاتف ورقم العضوية."},404);
+        lookupStage = "points_history";
         const historyResult = await env.DB.prepare("SELECT entry_type AS type,points,note AS description,created_at FROM points_ledger WHERE store_id=? AND customer_id=? ORDER BY created_at DESC LIMIT 20").bind(store.id,customer.id).all();
+        lookupStage = "active_rewards";
         const rewardsResult = await env.DB.prepare("SELECT name,description,points_cost,reward_value FROM rewards WHERE store_id=? AND active=1 ORDER BY points_cost").bind(store.id).all();
         return json({customer:{name:customer.name,points_balance:Number(customer.points_balance)||0},history:historyResult.results||[],rewards:rewardsResult.results||[]});
       } catch (error) {
         console.error("PUBLIC_POINTS_LOOKUP_ERROR", error?.stack || error?.message || String(error));
-        return json({error:"تعذر جلب رصيد النقاط حالياً. تم تسجيل الخطأ لمعالجته.",code:"PUBLIC_POINTS_LOOKUP_FAILED"},500);
+        return json({error:"تعذر جلب رصيد النقاط.",code:"PUBLIC_POINTS_LOOKUP_FAILED",stage:lookupStage,detail:String(error?.message||error).slice(0,180)},500);
       }
     }
     if (method === "POST" && sub === "reviews") {
