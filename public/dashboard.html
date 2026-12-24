@@ -74,12 +74,14 @@ async function loadDashboard(){
   const fullAccess=!suspended&&subscriptionActive&&(d.subscription.plan==="trial"||["monthly","yearly","lifetime"].includes(d.subscription.plan));
   const customerLink=el("customersModule");customerLink.setAttribute("aria-disabled",String(!fullAccess));customerLink.classList.toggle("module-disabled",!fullAccess);
   document.querySelectorAll(".module-card").forEach(card=>{
-    card.classList.toggle("locked",!fullAccess);
-    card.classList.toggle("unlocked",fullAccess);
+    const isImplemented=card.id==="customersModule";
+    const available=fullAccess&&isImplemented;
+    card.classList.toggle("locked",!available);
+    card.classList.toggle("unlocked",available);
     const lock=card.querySelector(".module-lock");
-    if(lock){lock.dataset.i18n=fullAccess?"availableFull":"subscriptionRequired";lock.textContent=fullAccess?"✓ متاح بالكامل":"🔒 يتطلب اشتراكاً";}
+    if(lock)lock.textContent=!fullAccess?"🔒 يتطلب اشتراكاً":available?"✓ متاح بالكامل":"قيد التطوير";
   });
-  el("accessNote").textContent=suspended?"الحساب موقوف · تواصل مع إدارة المنصة":fullAccess?(d.subscription.plan==="trial"?"التجربة تفتح 100% من الوظائف المتوفرة حالياً":"الاشتراك نشط · الوظائف المتوفرة متاحة"):"معاينة الأقسام متاحة · العمليات تتطلب اشتراكاً";
+  el("accessNote").textContent=suspended?"الحساب موقوف · تواصل مع إدارة المنصة":fullAccess?(d.subscription.plan==="trial"?"الاشتراك التجريبي يتيح 100% من الوظائف المنجزة حالياً":"الاشتراك نشط · الوظائف المتوفرة متاحة"):"معاينة الأقسام متاحة · العمليات تتطلب اشتراكاً";
   window.applySiteLanguage?.(document.documentElement.lang);
   if(suspended){el("saveProfile").disabled=true}
  }catch(e){localStorage.removeItem(tokenKey);localStorage.removeItem("colony_loyalty_merchant");location.href="/login.html"}
