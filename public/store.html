@@ -1,7 +1,142 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>متجر COLONY</title><link rel="stylesheet" href="/assets/css/style.css"><style>.public{width:min(900px,92%);margin:40px auto}.hero-store{padding:30px;border:1px solid var(--line);border-radius:15px;background:#12110e}.box{padding:20px;margin:15px 0;background:#12110e;border:1px solid var(--line);border-radius:12px}.stars{color:#e8c77f;font-size:23px}.box input,.box textarea{width:100%;margin:7px 0;background:#080808;color:white;border:1px solid #544326;border-radius:7px;padding:12px;font:inherit}.button{background:linear-gradient(110deg,var(--gold),var(--gold2));border:0}.hero-store{border-color:var(--gold)}.box{border-color:var(--line)}</style></head><body class="dashboard-page"><header class="site-header"><a class="brand" href="/"><span class="brand-mark">C</span><span>COLONY <b>LOYALTY</b></span></a></header><main class="public"><section class="hero-store"><span class="eyebrow">برنامج الولاء</span><h1 id="name">تحميل المتجر...</h1><p id="description"></p><p id="rating" class="stars"></p><p id="contact"></p></section><section class="box"><h2>العروض النشطة</h2><div id="offers"></div></section><section class="box"><h2>المكافآت</h2><div id="rewards"></div></section><section class="box"><h2>قيّم تجربتك</h2><form id="review"><input id="reviewPhone" type="tel" inputmode="tel" required placeholder="رقم الهاتف المسجل في المتجر"><input id="membership" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="رقم العضوية (4 أرقام)"><select id="stars"><option value="5">5 نجوم</option><option value="4">4 نجوم</option><option value="3">3 نجوم</option><option value="2">نجمتان</option><option value="1">نجمة واحدة</option></select><textarea id="comment" maxlength="1000" placeholder="اكتب تعليقك (للزبائن المسجلين فقط)"></textarea><button class="button">إرسال التقييم</button></form><p id="message"></p></section></main><script>
-const API="https://colony-loyalty-api.colonyus666.workers.dev",slug=(new URLSearchParams(location.search).get("slug")||location.pathname.split("/").filter(Boolean).pop()||"").replace(/[^a-z0-9._-]/gi,""),el=id=>document.getElementById(id);
-async function load(){const r=await fetch(API+"/api/public/store/"+encodeURIComponent(slug));const d=await r.json();if(!r.ok)throw Error(d.error||"المتجر غير موجود");const primary=/^#[0-9a-f]{6}$/i.test(d.store.primary_color||"")?d.store.primary_color:"#d7b66a",secondary=/^#[0-9a-f]{6}$/i.test(d.store.secondary_color||"")?d.store.secondary_color:"#f1d99a";document.documentElement.style.setProperty("--gold",primary);document.documentElement.style.setProperty("--gold2",secondary);document.documentElement.style.setProperty("--line","color-mix(in srgb, "+primary+" 22%, transparent)");el("name").textContent=d.store.name;el("description").textContent=d.store.description||"";el("contact").textContent=[d.store.phone,d.store.address].filter(Boolean).join(" · ");el("rating").textContent="★".repeat(Math.round(d.rating.average||0))+"  "+(d.rating.average||"لا توجد تقييمات")+" / 5 ("+d.rating.count+")";el("offers").innerHTML=d.offers.length?d.offers.map(x=>"<article><b>"+safe(x.title)+"</b><p>"+safe(x.description)+"</p><small>"+safe(x.terms)+"</small></article>").join(""):"لا توجد عروض نشطة حالياً";el("rewards").innerHTML=d.rewards.length?d.rewards.map(x=>"<article><b>"+safe(x.name)+"</b> — "+x.points_cost+" نقطة<p>"+safe(x.description)+"</p></article>").join(""):"لا توجد مكافآت منشورة حالياً"}
-function safe(v){return String(v||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-el("review").onsubmit=async e=>{e.preventDefault();try{const r=await fetch(API+"/api/public/store/"+encodeURIComponent(slug)+"/reviews",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone:el("reviewPhone").value,membership_code:el("membership").value,rating:Number(el("stars").value),comment:el("comment").value})});const d=await r.json();if(!r.ok)throw Error(d.error);el("message").textContent=d.message;el("review").reset()}catch(e){el("message").textContent=e.message}};
-load().catch(e=>{el("name").textContent=e.message});
-</script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b10">
+  <title>متجر الولاء | COLONY</title>
+  <style>
+    :root{color-scheme:dark;--bg:#090b10;--surface:#111722;--surface2:#151e2b;--text:#f3f6fb;--muted:#9aa8ba;--line:#263345;--accent:#d9b568;--accent2:#f2d995;--danger:#ff8e8e;--success:#8ee0b1}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -15%,#27364b 0,transparent 48%),var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif;line-height:1.8}
+    a{color:inherit;text-decoration:none}.top{height:72px;padding:0 max(5%,calc((100% - 1080px)/2));display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12;background:#090b10cc}
+    .brand{display:flex;align-items:center;gap:10px;font:700 14px Arial,sans-serif;letter-spacing:1px}.mark{width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--accent);border-radius:10px;color:var(--accent);font:800 20px Georgia}.brand b{color:var(--accent)}
+    .powered{font:600 10px Arial,sans-serif;letter-spacing:1.5px;color:var(--muted)}
+    main{width:min(920px,92%);margin:34px auto 70px}.panel{background:linear-gradient(145deg,#151e2b,#101620);border:1px solid var(--line);border-radius:18px;padding:clamp(20px,4vw,34px);margin:18px 0;box-shadow:0 18px 50px #0002}
+    .store-head{position:relative;overflow:hidden;border-color:#d9b56855}.store-head:after{content:"";position:absolute;width:240px;height:240px;border-radius:50%;background:#d9b56812;left:-100px;top:-130px;pointer-events:none}
+    .eyebrow{font-size:12px;color:var(--accent);font-weight:700}.store-name{font-size:clamp(27px,5vw,42px);line-height:1.35;margin:12px 0 6px}.description{color:#c2ccda;margin:0;white-space:pre-wrap}.store-meta{display:flex;gap:12px 22px;flex-wrap:wrap;margin-top:20px;color:var(--muted);font-size:13px}.rating{color:var(--accent2)}
+    .section-title{font-size:19px;margin:0 0 18px}.section-title:before{content:"";display:inline-block;width:5px;height:20px;background:var(--accent);border-radius:5px;margin-left:10px;vertical-align:-4px}
+    .empty{padding:16px;border:1px dashed #354356;border-radius:12px;color:var(--muted);text-align:center;font-size:13px}
+    .items{display:grid;gap:12px}.item{padding:16px;border:1px solid var(--line);border-radius:12px;background:#0d131d}.item strong{display:block;color:var(--accent2);margin-bottom:4px}.item p{margin:4px 0;color:#c2ccda;font-size:13px}.item small{color:var(--muted)}
+    form{display:grid;gap:13px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:grid;gap:6px}.field label{font-size:12px;color:#c4cedb}.field input,.field select,.field textarea{width:100%;min-height:47px;padding:11px 13px;border:1px solid #354356;border-radius:10px;background:#0a1019;color:var(--text);font:inherit;font-size:13px;outline:none}.field textarea{min-height:105px;resize:vertical}.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
+    button{min-height:48px;padding:11px 20px;border:0;border-radius:10px;background:linear-gradient(110deg,var(--accent),var(--accent2));color:#17130a;font:700 13px Tahoma,Arial,sans-serif;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
+    .notice{min-height:24px;margin:0;color:var(--muted);font-size:13px}.notice.error{color:var(--danger)}.notice.success{color:var(--success)}
+    .state{min-height:300px;display:grid;place-items:center;text-align:center}.state-card{max-width:520px}.state h1{font-size:25px;margin:8px 0}.state p{color:var(--muted);font-size:14px}.loader{width:34px;height:34px;border:3px solid #344154;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 16px}@keyframes spin{to{transform:rotate(360deg)}}
+    footer{text-align:center;color:#718096;font:10px Arial,sans-serif;letter-spacing:1px;padding:25px}
+    @media(max-width:600px){.top{height:64px;padding:0 4%}.powered{font-size:8px}main{width:94%;margin-top:18px}.form-grid{grid-template-columns:1fr}.panel{border-radius:14px}.store-meta{display:grid;gap:5px}}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><span class="mark">C</span><span>COLONY <b>LOYALTY</b></span></a>
+    <span class="powered">LOYALTY PROGRAM</span>
+  </header>
+  <main id="app">
+    <section class="panel state"><div class="state-card"><div class="loader"></div><h1>جاري تحميل صفحة المتجر</h1><p>لحظات ونجهّز معلومات المتجر.</p></div></section>
+  </main>
+  <footer>POWERED BY COLONY · © <span id="year"></span></footer>
+<script>
+(() => {
+  "use strict";
+  const API = "https://colony-loyalty-api.colonyus666.workers.dev";
+  const app = document.getElementById("app");
+  const params = new URLSearchParams(location.search);
+  const pathParts = location.pathname.split("/").filter(Boolean);
+  const rawSlug = params.get("slug") || (pathParts[0] === "store" ? pathParts[1] : "") || "";
+  const slug = rawSlug.trim().replace(/[^a-z0-9._-]/gi, "");
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  const message = (text, type = "") => { const node = document.getElementById("reviewMessage"); if(node){node.textContent=text;node.className="notice "+type;} };
+  document.getElementById("year").textContent = new Date().getFullYear();
+
+  function showError(title, detail) {
+    app.innerHTML = '<section class="panel state"><div class="state-card"><div class="eyebrow">COLONY LOYALTY</div><h1>'+esc(title)+'</h1><p>'+esc(detail)+'</p><p style="direction:ltr;font:12px Arial;color:#718096">Store reference: '+esc(slug || "missing")+'</p><a href="/" style="color:var(--accent)">العودة إلى COLONY LOYALTY</a></div></section>';
+  }
+
+  function render(data) {
+    const store = data.store || {};
+    const offers = Array.isArray(data.offers) ? data.offers : [];
+    const rewards = Array.isArray(data.rewards) ? data.rewards : [];
+    const rating = data.rating || {};
+    const primary = /^#[0-9a-f]{6}$/i.test(store.primary_color || "") ? store.primary_color : "#d9b568";
+    const secondary = /^#[0-9a-f]{6}$/i.test(store.secondary_color || "") ? store.secondary_color : "#f2d995";
+    document.documentElement.style.setProperty("--accent", primary);
+    document.documentElement.style.setProperty("--accent2", secondary);
+    app.innerHTML = `
+      <section class="panel store-head">
+        <span class="eyebrow">برنامج الولاء</span>
+        <h1 class="store-name">${esc(store.name || "متجر COLONY")}</h1>
+        <p class="description">${esc(store.description || "مرحباً بك في صفحة الولاء الخاصة بمتجرنا.")}</p>
+        <div class="store-meta">
+          <span class="rating">★ ${rating.average == null ? "لا توجد تقييمات" : esc(rating.average+" / 5")} (${Number(rating.count)||0})</span>
+          ${store.phone ? '<span>الهاتف: '+esc(store.phone)+'</span>' : ""}
+          ${store.address ? '<span>العنوان: '+esc(store.address)+'</span>' : ""}
+          ${store.whatsapp ? '<a href="https://wa.me/'+esc(String(store.whatsapp).replace(/[^0-9]/g,""))+'" target="_blank" rel="noopener">تواصل عبر WhatsApp</a>' : ""}
+        </div>
+      </section>
+      <section class="panel"><h2 class="section-title">العروض النشطة</h2><div class="items" id="offers"></div></section>
+      <section class="panel"><h2 class="section-title">المكافآت</h2><div class="items" id="rewards"></div></section>
+      <section class="panel">
+        <h2 class="section-title">قيّم تجربتك</h2>
+        <p style="color:var(--muted);font-size:12px;margin-top:-10px">التقييم متاح للزبائن المسجلين في المتجر فقط.</p>
+        <form id="reviewForm">
+          <div class="form-grid">
+            <div class="field"><label for="reviewPhone">رقم الهاتف</label><input id="reviewPhone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="رقم الهاتف المسجل"></div>
+            <div class="field"><label for="membership">رقم العضوية</label><input id="membership" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="4 أرقام"></div>
+          </div>
+          <div class="field"><label for="stars">تقييمك</label><select id="stars"><option value="5">★★★★★ — 5 نجوم</option><option value="4">★★★★ — 4 نجوم</option><option value="3">★★★ — 3 نجوم</option><option value="2">★★ — نجمتان</option><option value="1">★ — نجمة واحدة</option></select></div>
+          <div class="field"><label for="comment">تعليق (اختياري)</label><textarea id="comment" maxlength="1000" placeholder="شاركنا رأيك في تجربتك..."></textarea></div>
+          <button id="submitReview" type="submit">إرسال التقييم</button>
+          <p id="reviewMessage" class="notice" aria-live="polite"></p>
+        </form>
+      </section>`;
+    const offerRoot = document.getElementById("offers");
+    offerRoot.innerHTML = offers.length ? offers.map(item => '<article class="item"><strong>'+esc(item.title)+'</strong><p>'+esc(item.description)+'</p><small>'+esc(item.terms)+'</small></article>').join("") : '<div class="empty">لا توجد عروض نشطة حالياً.</div>';
+    const rewardRoot = document.getElementById("rewards");
+    rewardRoot.innerHTML = rewards.length ? rewards.map(item => '<article class="item"><strong>'+esc(item.name)+'</strong><p>'+esc(item.description)+'</p><small>'+esc(item.points_cost)+' نقطة</small></article>').join("") : '<div class="empty">لا توجد مكافآت منشورة حالياً.</div>';
+    document.getElementById("reviewForm").addEventListener("submit", submitReview);
+  }
+
+  async function submitReview(event) {
+    event.preventDefault();
+    const button = document.getElementById("submitReview");
+    button.disabled = true;
+    button.textContent = "جارٍ إرسال التقييم...";
+    message("");
+    try {
+      const response = await fetch(API+"/api/public/store/"+encodeURIComponent(slug)+"/reviews", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+          phone:document.getElementById("reviewPhone").value.trim(),
+          membership_code:document.getElementById("membership").value.trim(),
+          rating:Number(document.getElementById("stars").value),
+          comment:document.getElementById("comment").value.trim()
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if(!response.ok) throw new Error(result.error || "تعذر إرسال التقييم.");
+      message(result.message || "تم إرسال تقييمك بنجاح.", "success");
+      document.getElementById("reviewForm").reset();
+    } catch(error) {
+      message(error.message || "حدث خطأ أثناء إرسال التقييم.", "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = "إرسال التقييم";
+    }
+  }
+
+  async function init() {
+    if(!slug) { showError("رابط المتجر غير مكتمل", "لم يصلنا معرّف المتجر في الرابط."); return; }
+    try {
+      const response = await fetch(API+"/api/public/store/"+encodeURIComponent(slug), {headers:{"Accept":"application/json"},cache:"no-store"});
+      const data = await response.json().catch(() => ({}));
+      if(!response.ok) throw new Error(data.error || "تعذر العثور على المتجر.");
+      if(!data.store || !data.store.id) throw new Error("استجابة بيانات المتجر غير مكتملة.");
+      render(data);
+    } catch(error) {
+      showError("تعذر تحميل المتجر", error.message || "تحقق من الاتصال ثم أعد المحاولة.");
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>
