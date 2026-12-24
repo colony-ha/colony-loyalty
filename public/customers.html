@@ -2,42 +2,56 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>الزبائن | COLONY LOYALTY</title>
+<title>الزبائن والمشتريات | COLONY LOYALTY</title>
 <link rel="stylesheet" href="/assets/css/style.css">
 <style>
-.customers-wrap{max-width:1100px;width:92%;margin:38px auto}.customers-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}.customers-head h1{margin:5px 0;font-size:25px}.customers-panel{background:#11110f;border:1px solid var(--line);border-radius:14px;padding:22px}.customers-tools{display:flex;gap:10px;margin-bottom:18px}.customers-tools input,.customer-form input{background:#0b0b0a;color:#fff;border:1px solid #3c3425;border-radius:8px;padding:12px;font:inherit;min-width:0}.customers-tools input{flex:1}.customer-form{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-bottom:20px}.customer-table{width:100%;border-collapse:collapse}.customer-table th,.customer-table td{padding:12px 9px;border-bottom:1px solid #ffffff12;text-align:right;font-size:12px}.customer-table th{color:#c9aa68}.customer-table td{color:#eee}.member-code{font-weight:700;letter-spacing:2px;color:#e8c77f}.small-action{background:#211d14;color:#e8c77f;border:1px solid #5b4827;border-radius:6px;padding:6px 9px;cursor:pointer;font:inherit;margin:2px}.danger-action{color:#ffaaaa;border-color:#673333}.customer-status{font-size:10px;color:#9bd8aa}.customer-status.inactive{color:#ffb4b4}.customer-message{padding:12px;color:#d9bd7e;font-size:12px}.empty-state{text-align:center;padding:30px;color:#a9a08e;font-size:13px}
-@media(max-width:650px){.customers-head{align-items:flex-start;flex-direction:column}.customer-form{grid-template-columns:1fr}.customers-tools{flex-direction:column}.customers-panel{padding:13px;overflow:auto}.customer-table{min-width:650px}}
-</style>
-</head>
+.workspace{max-width:1180px;width:94%;margin:30px auto}.head{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:20px}.head h1{margin:5px 0;font-size:25px}.panel{background:#11110f;border:1px solid var(--line);border-radius:14px;padding:20px;margin:15px 0}.tools{display:flex;gap:10px;margin-bottom:16px}.tools input,.form-grid input{background:#0b0b0a;color:#fff;border:1px solid #3c3425;border-radius:8px;padding:12px;font:inherit;min-width:0}.tools input{flex:1}.form-grid{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-bottom:15px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{padding:12px 9px;border-bottom:1px solid #ffffff12;text-align:right;font-size:12px}th{color:#c9aa68}td{color:#eee}.code{font-weight:700;letter-spacing:2px;color:#e8c77f}.action{background:#211d14;color:#e8c77f;border:1px solid #5b4827;border-radius:6px;padding:7px 10px;cursor:pointer;font:inherit;margin:2px}.danger{color:#ffaaaa;border-color:#673333}.status{font-size:11px;color:#9bd8aa}.inactive{color:#ffb4b4}.msg{padding:10px;color:#d9bd7e;font-size:12px}.empty{text-align:center;padding:25px;color:#aaa18e}.selected{border-color:#80652f}.selected-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.selected-head h2{margin:0;font-size:19px}.customer-meta{color:#aaa18e;font-size:12px;margin-top:7px}.purchase-form{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;margin-top:16px}.field label{display:block;font-size:11px;color:#c9aa68;margin-bottom:6px}.field input{width:100%;box-sizing:border-box;background:#0b0b0a;color:#fff;border:1px solid #3c3425;border-radius:8px;padding:12px;font:inherit}.subhead{margin:20px 0 8px;font-size:14px;color:#e8c77f}.count{color:#c9aa68;font-size:12px}
+@media(max-width:700px){.head{align-items:flex-start;flex-direction:column}.form-grid,.purchase-form{grid-template-columns:1fr}.panel{padding:13px}.tools{flex-direction:column}}
+</style></head>
 <body class="dashboard-page">
-<header class="site-header"><a class="brand" href="/"><span class="brand-mark">C</span><span>COLONY <b>LOYALTY</b></span></a><div class="header-actions"><span id="merchantName" class="dashboard-user"></span><a class="button button-small" href="/dashboard.html">العودة للوحة التاجر</a></div></header>
-<main class="customers-wrap">
-<div class="customers-head"><div><span class="eyebrow">إدارة المتجر</span><h1>الزبائن</h1><p>إضافة الزبائن والبحث عن ملفاتهم وأرقام عضويتهم.</p></div><span class="locked-note" id="customerCount">0 زبون</span></div>
-<section class="customers-panel">
-<form id="customerForm" class="customer-form">
-<input id="customerName" placeholder="اسم الزبون" required minlength="2" maxlength="100">
-<input id="customerPhone" placeholder="رقم الهاتف" type="tel" required minlength="7" maxlength="20" dir="ltr">
-<button class="button" id="addCustomer" type="submit">+ إضافة زبون</button>
-</form>
-<div class="customers-tools"><input id="searchCustomer" type="search" placeholder="ابحث بالاسم أو الهاتف أو رقم العضوية..."></div>
-<div id="message" class="customer-message" role="status"></div>
-<div style="overflow:auto"><table class="customer-table"><thead><tr><th>الاسم</th><th>الهاتف</th><th>رقم العضوية</th><th>النقاط</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody id="customerRows"></tbody></table></div>
+<header class="site-header"><a class="brand" href="/dashboard.html"><span class="brand-mark">C</span><span>COLONY <b>LOYALTY</b></span></a><div class="header-actions"><span id="merchantName" class="dashboard-user"></span><a class="button button-small" href="/dashboard.html">لوحة التاجر</a></div></header>
+<main class="workspace">
+<div class="head"><div><span class="eyebrow">إدارة المتجر</span><h1>الزبائن والمشتريات</h1><p>كل زبون وملف مشترياته وفواتيره في نفس الصفحة.</p></div><span class="count" id="customerCount">0 زبون</span></div>
+<section class="panel">
+<h2 class="subhead">إضافة زبون جديد</h2>
+<form id="customerForm" class="form-grid"><input id="customerName" placeholder="اسم الزبون" required minlength="2" maxlength="100"><input id="customerPhone" placeholder="رقم الهاتف" type="tel" required minlength="7" maxlength="20" dir="ltr"><button class="button" id="addCustomer" type="submit">+ إضافة زبون</button></form>
+<div class="tools"><input id="searchCustomer" type="search" placeholder="ابحث بالاسم أو الهاتف أو رقم العضوية..."></div>
+<div id="message" class="msg" role="status"></div>
+<div class="table-wrap"><table><thead><tr><th>الاسم</th><th>الهاتف</th><th>رقم العضوية</th><th>النقاط</th><th>الحالة</th><th>الملف</th><th>إجراءات</th></tr></thead><tbody id="customerRows"></tbody></table></div>
+</section>
+<section id="customerWorkspace" class="panel" hidden>
+<div class="selected-head"><div><h2 id="selectedName">ملف الزبون</h2><div class="customer-meta" id="selectedMeta"></div></div><button class="action" id="closeCustomer" type="button">إغلاق الملف</button></div>
+<div id="purchaseNotice" class="msg"></div>
+<h3 class="subhead">تسجيل عملية شراء لهذا الزبون</h3>
+<form id="purchaseForm" class="purchase-form"><div class="field"><label for="purchaseAmount">قيمة الشراء (DA)</label><input id="purchaseAmount" type="number" min="1" step="0.01" required placeholder="مثلاً 1500"></div><div class="field"><label for="purchaseNote">ملاحظة / تفاصيل</label><input id="purchaseNote" maxlength="500" placeholder="اختياري"></div><button class="button" id="savePurchase" type="submit">تسجيل الشراء</button></form>
+<h3 class="subhead">سجل مشتريات هذا الزبون وفواتيره</h3>
+<div class="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>المبلغ</th><th>النقاط المكتسبة</th><th>التاريخ</th><th>ملاحظة</th></tr></thead><tbody id="purchaseRows"></tbody></table></div>
 </section>
 </main>
 <script>
-const API="https://colony-loyalty-api.colonyus666.workers.dev";
-const tokenKey="colony_loyalty_token",token=()=>localStorage.getItem(tokenKey),el=id=>document.getElementById(id);
-let customers=[];
-function message(t,error=false){el("message").textContent=t;el("message").style.color=error?"#ffaaaa":"#d9bd7e"}
+const API="https://colony-loyalty-api.colonyus666.workers.dev",tokenKey="colony_loyalty_token",token=()=>localStorage.getItem(tokenKey),el=id=>document.getElementById(id);
+let customers=[],purchases=[],selectedCustomer=null;
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function message(t,error=false,target="message"){el(target).textContent=t;el(target).style.color=error?"#ffaaaa":"#d9bd7e"}
 async function api(path,options={}){const r=await fetch(API+path,{...options,headers:{Authorization:"Bearer "+token(),"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"حدث خطأ");return d}
-function render(){const rows=el("customerRows");rows.replaceChildren();el("customerCount").textContent=customers.length+" زبون";if(!customers.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.className="empty-state";td.textContent="لا يوجد زبائن بعد";tr.append(td);rows.append(tr);return}
-for(const c of customers){const tr=document.createElement("tr");const vals=[c.name,c.phone,c.membership_code,String(c.points_balance??0)];for(let i=0;i<vals.length;i++){const td=document.createElement("td");td.textContent=vals[i];if(i===2)td.className="member-code";tr.append(td)}const status=document.createElement("td");status.className="customer-status "+(c.status==="disabled"?"inactive":"");status.textContent=c.status==="active"?"نشط":"معطل";tr.append(status);const actions=document.createElement("td");const copy=document.createElement("button");copy.className="small-action";copy.textContent="نسخ العضوية";copy.onclick=()=>navigator.clipboard?.writeText(c.membership_code).then(()=>message("تم نسخ رقم العضوية"));actions.append(copy);const toggle=document.createElement("button");toggle.className="small-action";toggle.textContent=c.status==="active"?"تعطيل":"تفعيل";toggle.onclick=()=>changeStatus(c);actions.append(toggle);const del=document.createElement("button");del.className="small-action danger-action";del.textContent="حذف";del.onclick=()=>deleteCustomer(c);actions.append(del);tr.append(actions);rows.append(tr)}}
-async function load(){if(!token()){location.href="/login.html";return}try{const me=await api("/api/auth/me");el("merchantName").textContent=me.merchant?.username||"";const data=await api("/api/customers");customers=data.customers||[];render();message("تم تحميل قائمة الزبائن")}catch(e){message(e.message,true)}}
-async function search(){try{const data=await api("/api/customers?q="+encodeURIComponent(el("searchCustomer").value));customers=data.customers||[];render()}catch(e){message(e.message,true)}}
-el("searchCustomer").addEventListener("input",search);
-el("customerForm").addEventListener("submit",async e=>{e.preventDefault();const b=el("addCustomer");b.disabled=true;try{const d=await api("/api/customers",{method:"POST",body:JSON.stringify({name:el("customerName").value,phone:el("customerPhone").value})});el("customerForm").reset();message("تمت إضافة الزبون. رقم العضوية: "+d.customer.membership_code);await search()}catch(e){message(e.message,true)}finally{b.disabled=false}});
-async function changeStatus(c){try{await api("/api/customers/"+c.id+"/status",{method:"PATCH",body:JSON.stringify({status:c.status==="active"?"disabled":"active"})});await search();message("تم تحديث حالة الزبون")}catch(e){message(e.message,true)}}
-async function deleteCustomer(c){if(!confirm("هل تريد حذف ملف "+c.name+" نهائياً؟"))return;try{await api("/api/customers/"+c.id,{method:"DELETE"});await search();message("تم حذف الزبون")}catch(e){message(e.message,true)}}
+function renderCustomers(){const rows=el("customerRows");rows.replaceChildren();el("customerCount").textContent=customers.length+" زبون";if(!customers.length){rows.innerHTML='<tr><td colspan="7" class="empty">لا يوجد زبائن مطابقون للبحث</td></tr>';return}
+for(const c of customers){const tr=document.createElement("tr");tr.innerHTML='<td>'+esc(c.name)+'</td><td dir="ltr">'+esc(c.phone)+'</td><td class="code">'+esc(c.membership_code)+'</td><td>'+Number(c.points_balance||0)+'</td><td class="status '+(c.status==="disabled"?"inactive":"")+'">'+(c.status==="active"?"نشط":"معطل")+'</td><td><button class="action" data-open="'+esc(c.id)+'">الملف والمشتريات</button></td><td><button class="action" data-copy="'+esc(c.id)+'">نسخ العضوية</button><button class="action" data-toggle="'+esc(c.id)+'">'+(c.status==="active"?"تعطيل":"تفعيل")+'</button><button class="action danger" data-delete="'+esc(c.id)+'">حذف</button></td>';rows.append(tr)}
+rows.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openCustomer(customers.find(x=>x.id===b.dataset.open)));
+rows.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>{const c=customers.find(x=>x.id===b.dataset.copy);navigator.clipboard?.writeText(c.membership_code).then(()=>message("تم نسخ رقم العضوية"))});
+rows.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=()=>changeStatus(customers.find(x=>x.id===b.dataset.toggle)));
+rows.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteCustomer(customers.find(x=>x.id===b.dataset.delete)));
+}
+async function refreshCustomers(){const d=await api("/api/customers?q="+encodeURIComponent(el("searchCustomer").value));customers=d.customers||[];renderCustomers();if(selectedCustomer){const updated=customers.find(x=>x.id===selectedCustomer.id);if(updated){selectedCustomer=updated;renderSelected()}else closeCustomer()}}
+async function loadPurchases(){const d=await api("/api/purchases");purchases=d.purchases||[]}
+function renderSelected(){if(!selectedCustomer)return;el("customerWorkspace").hidden=false;el("customerWorkspace").classList.add("selected");el("selectedName").textContent=selectedCustomer.name;el("selectedMeta").textContent="الهاتف: "+selectedCustomer.phone+" · العضوية: "+selectedCustomer.membership_code+" · الرصيد: "+selectedCustomer.points_balance+" نقطة";const rows=el("purchaseRows");rows.replaceChildren();const list=purchases.filter(p=>p.customer_id===selectedCustomer.id);if(!list.length){rows.innerHTML='<tr><td colspan="5" class="empty">لا توجد مشتريات مسجلة لهذا الزبون بعد</td></tr>';return}for(const p of list){const tr=document.createElement("tr");tr.innerHTML='<td>'+esc(p.invoice_number)+'</td><td>'+Number(p.amount).toLocaleString("fr-DZ")+' DA</td><td>'+Number(p.points_earned||0)+'</td><td>'+new Date(Number(p.created_at)*1000).toLocaleString("ar-DZ")+'</td><td>'+esc(p.note||"—")+'</td>';rows.append(tr)}}
+function openCustomer(c){if(!c)return;selectedCustomer=c;renderSelected();el("customerWorkspace").scrollIntoView({behavior:"smooth",block:"start"});message("تم فتح ملف الزبون ومشترياته")}
+function closeCustomer(){selectedCustomer=null;el("customerWorkspace").hidden=true}
+async function load(){if(!token()){location.href="/login.html";return}try{const me=await api("/api/auth/me");el("merchantName").textContent=me.merchant?.username||"";await Promise.all([refreshCustomers(),loadPurchases()]);if(selectedCustomer)renderSelected();message("تم تحميل الزبائن والمشتريات")}catch(e){message(e.message,true)}}
+async function changeStatus(c){try{await api("/api/customers/"+c.id+"/status",{method:"PATCH",body:JSON.stringify({status:c.status==="active"?"disabled":"active"})});await refreshCustomers();message("تم تحديث حالة الزبون")}catch(e){message(e.message,true)}}
+async function deleteCustomer(c){if(!confirm("هل تريد حذف ملف "+c.name+" نهائياً؟"))return;try{await api("/api/customers/"+c.id,{method:"DELETE"});if(selectedCustomer?.id===c.id)closeCustomer();await refreshCustomers();await loadPurchases();message("تم حذف الزبون")}catch(e){message(e.message,true)}}
+el("searchCustomer").addEventListener("input",()=>refreshCustomers().catch(e=>message(e.message,true)));
+el("customerForm").addEventListener("submit",async e=>{e.preventDefault();const b=el("addCustomer");b.disabled=true;try{const d=await api("/api/customers",{method:"POST",body:JSON.stringify({name:el("customerName").value,phone:el("customerPhone").value})});el("customerForm").reset();await refreshCustomers();message("تمت إضافة الزبون. رقم العضوية: "+d.customer.membership_code)}catch(e){message(e.message,true)}finally{b.disabled=false}});
+el("purchaseForm").addEventListener("submit",async e=>{e.preventDefault();if(!selectedCustomer)return;const b=el("savePurchase");b.disabled=true;try{const d=await api("/api/purchases",{method:"POST",body:JSON.stringify({customer_id:selectedCustomer.id,amount:Number(el("purchaseAmount").value),note:el("purchaseNote").value})});el("purchaseForm").reset();await Promise.all([loadPurchases(),refreshCustomers()]);message("تم تسجيل الفاتورة "+d.purchase.invoice_number+" · النقاط المكتسبة: "+d.purchase.points_earned,false,"purchaseNotice");renderSelected()}catch(e){message(e.message,true,"purchaseNotice")}finally{b.disabled=false}});
+el("closeCustomer").onclick=closeCustomer;
 load();
-</script>
-</body></html>
+</script></body></html>
