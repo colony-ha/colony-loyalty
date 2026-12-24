@@ -491,7 +491,16 @@ export default {
         const result = await env.DB.prepare("SELECT 1 AS ok").first();
         return json({ status: "ok", service: "colony-loyalty-api", database: result?.ok === 1 ? "connected" : "unavailable" });
       }
-      if (url.pathname.startsWith("/api/public/store/") || url.pathname.startsWith("/api/loyalty/") || url.pathname.startsWith("/api/store") || url.pathname.startsWith("/api/purchases") || url.pathname.startsWith("/api/points/") || url.pathname.startsWith("/api/rewards") || url.pathname.startsWith("/api/offers") || url.pathname.startsWith("/api/reviews") || url.pathname === "/api/reports") return await handleLoyaltyApi(request, env);
+      if (url.pathname === "/api/purchases") {
+        try {
+          return await handleLoyaltyApi(request, env);
+        } catch (error) {
+          console.error("COLONY_LOYALTY_PURCHASE_ROUTE_ERROR", error?.stack || error?.message || String(error));
+          const detail = String(error?.message || "Unknown purchase route error").slice(0, 240);
+          return json({ error: "خطأ أثناء معالجة طلب المشتريات: " + detail, code: "PURCHASE_ROUTE_ERROR" }, 500);
+        }
+      }
+      if (url.pathname.startsWith("/api/public/store/") || url.pathname.startsWith("/api/loyalty/") || url.pathname.startsWith("/api/store") || url.pathname.startsWith("/api/points/") || url.pathname.startsWith("/api/rewards") || url.pathname.startsWith("/api/offers") || url.pathname.startsWith("/api/reviews") || url.pathname === "/api/reports") return await handleLoyaltyApi(request, env);
       if (url.pathname === "/api/customers" && ["GET", "POST"].includes(request.method)) return await handleCustomers(request, env);
       if (url.pathname.match(/^\/api\/customers\/[a-f0-9-]+(?:\/status)?$/i) && ["PATCH", "DELETE"].includes(request.method)) return await handleCustomers(request, env);
       if (url.pathname === "/api/auth/register" && request.method === "POST") return await handleRegister(request, env);
