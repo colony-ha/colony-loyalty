@@ -408,7 +408,13 @@ async function handleLoyaltyApi(request, env) {
       const id=crypto.randomUUID(), invoice="CL-"+Date.now().toString(36).toUpperCase()+"-"+crypto.randomUUID().slice(0,5).toUpperCase();
       const statements=[env.DB.prepare("INSERT INTO purchases (id,store_id,customer_id,invoice_number,amount,points_earned,note) VALUES (?,?,?,?,?,?,?)").bind(id,sid,customerId,invoice,amount,points,note)];
       if(points>0){statements.push(env.DB.prepare("UPDATE customers SET points_balance=points_balance+?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active'").bind(points,customerId,sid));statements.push(env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,purchase_id,entry_type,points,note) VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,id,"earn",points,"نقاط مشتريات "+invoice));}
-      await env.DB.batch(statements);
+      try {
+        await env.DB.batch(statements);
+      } catch (error) {
+        console.error("COLONY_LOYALTY_PURCHASE_SAVE_ERROR", error?.stack || error?.message || String(error));
+        const detail = String(error?.message || "Database write failed").slice(0, 240);
+        return json({error:"تعذر حفظ عملية الشراء: " + detail, code:"PURCHASE_SAVE_FAILED"},500);
+      }
       return json({message:"تم تسجيل الشراء",purchase:{id,invoice_number:invoice,amount,points_earned:points}},201);
     }
   }
