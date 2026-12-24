@@ -525,7 +525,7 @@ export default {
         const result = await env.DB.prepare("SELECT 1 AS ok").first();
         return json({ status: "ok", service: "colony-loyalty-api", database: result?.ok === 1 ? "connected" : "unavailable" });
       }
-      if (url.pathname === "/api/purchases") {
+      if (/^\/api\/purchases(?:\/[a-f0-9-]+)?$/i.test(url.pathname)) {
         try {
           return await handleLoyaltyApi(request, env);
         } catch (error) {
