@@ -19,3 +19,17 @@ html[dir=ltr] body{font-family:Inter,Arial,sans-serif}html[dir=ltr] .hero-conten
 .dashboard-user{font-size:11px;color:var(--gold2)}.dashboard-footer{display:flex;justify-content:space-between;align-items:center;padding:20px 2px;color:#aaa18f;font-size:11px;border-top:1px solid #ffffff12;margin-top:35px}.dashboard-footer a{color:var(--gold)}
 @media(max-width:850px){.module-grid{grid-template-columns:repeat(2,1fr)}.dashboard-stats{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){.dashboard-wrap{width:94%;padding-top:24px}.dashboard-welcome{align-items:stretch;flex-direction:column;padding:20px}.account-state{min-width:0}.module-grid{grid-template-columns:1fr 1fr}.module-card{min-height:160px;padding:14px}.section-title{align-items:start;flex-direction:column}.profile-section{padding:20px 16px}.profile-form{grid-template-columns:1fr}.profile-actions{grid-column:auto;align-items:stretch;flex-direction:column}.profile-actions .button{width:100%;justify-content:center}.dashboard-footer{flex-direction:column;gap:10px}.dashboard-user{display:none}}
+
+
+/* Merchant account status contact action */
+.account-state-contact{font:inherit;text-align:inherit;color:inherit;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s}
+.account-state-contact:hover{transform:translateY(-2px);border-color:var(--gold,#c9a24a);box-shadow:0 10px 28px rgba(0,0,0,.2)}
+.account-state-contact:focus-visible{outline:2px solid var(--gold,#c9a24a);outline-offset:4px}
+.admin-contact-dialog{width:min(92vw,440px);max-width:440px;padding:0;border:1px solid rgba(201,162,74,.5);border-radius:18px;background:#111;color:#f5f1e8;box-shadow:0 24px 80px rgba(0,0,0,.55)}
+.admin-contact-dialog::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(4px)}
+.admin-contact-content{position:relative;padding:30px}
+.admin-contact-content h2{margin:10px 0;font-size:1.35rem}
+.admin-contact-content p{color:#bdb7aa;line-height:1.8}
+.admin-contact-close{position:absolute;top:12px;left:14px;border:0;background:transparent;color:#eee;font-size:28px;cursor:pointer}
+.admin-phone-link{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding:15px 16px;border:1px solid rgba(201,162,74,.35);border-radius:12px;color:#f5d58a;text-decoration:none;font-weight:700;direction:ltr}
+.admin-phone-link span{font-size:.82rem;color:#d5c7a1}
