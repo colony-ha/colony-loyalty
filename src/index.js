@@ -208,12 +208,12 @@ async function handleAdminMerchantAction(request, env, merchantId, action) {
   if (action === "subscription") {
     const plan = String(body.plan || "");
     const days = Number(body.duration_days || 0);
-    if (!["monthly", "annual", "lifetime", "trial"].includes(plan)) return json({ error: "نوع الاشتراك غير صالح" }, 400);
+    if (!["monthly", "yearly", "lifetime", "trial"].includes(plan)) return json({ error: "نوع الاشتراك غير صالح" }, 400);
     if (plan === "trial" && (!Number.isInteger(days) || days < 1 || days > 3650)) return json({ error: "مدة التجربة يجب أن تكون بين يوم واحد و3650 يوماً" }, 400);
     const now = Math.floor(Date.now() / 1000);
-    const duration = plan === "monthly" ? 30 : plan === "annual" ? 365 : plan === "trial" ? days : null;
+    const duration = plan === "monthly" ? 30 : plan === "yearly" ? 365 : plan === "trial" ? days : null;
     const expiresAt = duration === null ? null : now + duration * 86400;
-    const status = plan === "trial" ? "trial" : "active";
+    const status = "active";
     await env.DB.prepare("INSERT INTO subscriptions (id, merchant_id, plan, starts_at, expires_at, status) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(crypto.randomUUID(), merchantId, plan, now, expiresAt, status).run();
     await env.DB.prepare("UPDATE merchants SET status = 'active' WHERE id = ?").bind(merchantId).run();
