@@ -572,6 +572,7 @@ async function handleLoyaltyApi(request, env) {
     return json({entries:rows.results||[]});
   }
   if (path === "/api/rewards") {
+    try {
     const schema = await env.DB.prepare("PRAGMA table_info(rewards)").all();
     const columns = (schema.results || []).map(column => column.name);
     const has = name => columns.includes(name);
@@ -613,6 +614,10 @@ async function handleLoyaltyApi(request, env) {
       const sql = "INSERT INTO rewards (" + insertColumns.join(",") + ") VALUES (" + insertColumns.map(() => "?").join(",") + ")";
       await env.DB.prepare(sql).bind(...insertColumns.map(column => values[column])).run();
       return json({message:"تمت إضافة المكافأة",id:values.id},201);
+    }
+    } catch (error) {
+      console.error("REWARDS_API_ERROR", error?.stack || error?.message || String(error));
+      return json({error:"فشل التعامل مع المكافآت",detail:String(error?.message||error).slice(0,220)},500);
     }
   }
   const rewardMatch=path.match(/^\/api\/rewards\/([a-f0-9-]+)$/i);
