@@ -261,7 +261,8 @@ export default {
       }
       if (url.pathname === "/api/auth/register" && request.method === "POST") return await handleRegister(request, env);
       if (url.pathname === "/api/auth/login" && request.method === "POST") return await handleLogin(request, env);
-      if (url.pathname === "/api/auth/me" && request.method === "GET") return await handleMe(request, env);\n      if (url.pathname === "/api/auth/profile" && request.method === "PATCH") return await handleUpdateProfile(request, env);
+      if (url.pathname === "/api/auth/me" && request.method === "GET") return await handleMe(request, env);
+      if (url.pathname === "/api/auth/profile" && request.method === "PATCH") return await handleUpdateProfile(request, env);
       if (url.pathname === "/api/auth/logout" && request.method === "POST") return await handleLogout(request, env);
       if (url.pathname === "/api/admin/login" && request.method === "POST") return await handleAdminLogin(request, env);
       if (url.pathname === "/api/admin/me" && request.method === "GET") return await handleAdminMe(request, env);
