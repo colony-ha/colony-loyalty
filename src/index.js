@@ -409,7 +409,7 @@ async function handleLoyaltyApi(request, env) {
       const points=rate>0?Math.floor(amount/unit*rate):0;
       const id=crypto.randomUUID(), invoice="CL-"+Date.now().toString(36).toUpperCase()+"-"+crypto.randomUUID().slice(0,5).toUpperCase();
       const statements=[env.DB.prepare("INSERT INTO purchases (id,store_id,customer_id,product_name,unit_price,quantity,total_amount,invoice_number,amount,points_earned,note,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,sid,customerId,"شراء",amount,1,amount,invoice,amount,points,note,"completed")];
-      if(points>0){statements.push(env.DB.prepare("UPDATE customers SET points_balance=points_balance+?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active'").bind(points,customerId,sid));statements.push(env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,reference_id,type,points,description) VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,id,"earn",points,"نقاط مشتريات "+invoice));}
+      if(points>0){statements.push(env.DB.prepare("UPDATE customers SET points_balance=points_balance+?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active'").bind(points,customerId,sid));statements.push(env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,reference_id,type,points,description,created_at) VALUES (?,?,?,?,?,?,?,unixepoch())").bind(crypto.randomUUID(),sid,customerId,id,"earn",points,"نقاط مشتريات "+invoice));}
       try {
         await env.DB.batch(statements);
       } catch (error) {
@@ -428,7 +428,7 @@ async function handleLoyaltyApi(request, env) {
     if(Number(c.points_balance)<points) return json({error:"رصيد النقاط غير كافٍ"},400);
     const results=await env.DB.batch([
       env.DB.prepare("UPDATE customers SET points_balance=points_balance-?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active' AND points_balance>=?").bind(points,customerId,sid,points),
-      env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,type,points,description) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,"redeem",-points,note)
+      env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,type,points,description,created_at) VALUES (?,?,?,?,?,?,unixepoch())").bind(crypto.randomUUID(),sid,customerId,"redeem",-points,note)
     ]);
     if(!results[0]?.meta?.changes) return json({error:"رصيد النقاط غير كافٍ"},409);
     return json({message:"تم خصم النقاط بنجاح",balance:Number(c.points_balance)-points});
@@ -441,7 +441,7 @@ async function handleLoyaltyApi(request, env) {
     if(Number(c.points_balance)+points<0) return json({error:"لا يمكن أن يصبح الرصيد سالباً"},400);
     const results=await env.DB.batch([
       env.DB.prepare("UPDATE customers SET points_balance=points_balance+?,updated_at=unixepoch() WHERE id=? AND store_id=? AND status='active' AND points_balance+?>=0").bind(points,customerId,sid,points),
-      env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,entry_type,points,note) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),sid,customerId,"adjust",points,note)
+      env.DB.prepare("INSERT INTO points_ledger (id,store_id,customer_id,type,points,description,created_at) VALUES (?,?,?,?,?,?,unixepoch())").bind(crypto.randomUUID(),sid,customerId,"adjust",points,note)
     ]);
     if(!results[0]?.meta?.changes) return json({error:"تعذر تعديل الرصيد"},409);
     return json({message:"تم تعديل رصيد النقاط",balance:Number(c.points_balance)+points});
