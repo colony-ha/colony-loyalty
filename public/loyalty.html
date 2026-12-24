@@ -9,7 +9,7 @@
 const API="https://colony-loyalty-api.colonyus666.workers.dev",token=localStorage.getItem("colony_loyalty_token"),tab=new URLSearchParams(location.search).get("tab")||"purchases",el=id=>document.getElementById(id);
 const titles={purchases:"المشتريات والفواتير",points:"قواعد النقاط وسجلها",rewards:"المكافآت",offers:"العروض الترويجية",reports:"التقارير",store:"صفحة المتجر ورمز QR",reviews:"تقييمات الزبائن"};
 function msg(t,bad=false){el("notice").textContent=t;el("notice").style.color=bad?"#ffaaaa":"#d7b66a"}
-async function api(path,opt={}){const r=await fetch(API+path,{...opt,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(opt.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"حدث خطأ");return d}
+async function api(path,opt={}){const r=await fetch(API+path,{...opt,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(opt.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error("طلب "+path+" فشل ("+r.status+"): "+(d.error||"حدث خطأ"));return d}
 function field(id,label,type="text",placeholder=""){return '<div class="field"><label>'+label+'</label><input id="'+id+'" type="'+type+'" placeholder="'+placeholder+'"></div>'}
 function form(id,body,button){return '<form id="'+id+'" class="panel">'+body+'<button class="button" type="submit">'+button+'</button></form>'}
 function table(headers,rows){return '<div class="panel table-wrap"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody></table></div>'}
