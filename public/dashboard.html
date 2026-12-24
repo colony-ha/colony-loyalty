@@ -71,12 +71,12 @@ async function loadDashboard(){
   el("subscription").textContent=d.subscription?(d.subscription.plan==="lifetime"?"اشتراك مدى الحياة":d.subscription.plan==="yearly"?"اشتراك سنوي":d.subscription.plan==="monthly"?"اشتراك شهري": "فترة تجريبية"):"لا يوجد اشتراك حالياً";
   const now=Math.floor(Date.now()/1000);
   const subscriptionActive=!!d.subscription&&d.subscription.status==="active"&&(!d.subscription.expires_at||Number(d.subscription.expires_at)>now);
-  const fullAccess=!suspended&&m.status==="active"&&subscriptionActive;
+  const fullAccess=!suspended&&subscriptionActive&&(d.subscription.plan==="trial"||["monthly","yearly","lifetime"].includes(d.subscription.plan));
   document.querySelectorAll(".module-card").forEach(card=>{
     card.classList.toggle("locked",!fullAccess);
     card.classList.toggle("unlocked",fullAccess);
     const lock=card.querySelector(".module-lock");
-    if(lock)lock.textContent=fullAccess?"✓ متاح بالكامل":"🔒 يتطلب اشتراكاً";
+    if(lock)lock.textContent=fullAccess?"✓ متاح بالكامل":"🔒 يتطلب اشتراكاً";lock.dataset.i18n=fullAccess?"availableFull":"subscriptionRequired";
   });
   el("accessNote").textContent=suspended?"الحساب موقوف · تواصل مع إدارة المنصة":fullAccess?(d.subscription.plan==="trial"?"الاشتراك التجريبي يمنحك استعمال المنصة بنسبة 100%":"اشتراكك نشط · جميع الأقسام متاحة"):"معاينة الأقسام متاحة · العمليات تتطلب اشتراكاً";
   if(suspended){el("saveProfile").disabled=true}
