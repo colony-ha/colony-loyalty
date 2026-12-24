@@ -374,17 +374,31 @@ async function handleLoyaltyApi(request, env) {
   if (access.response) return access.response;
   const {store,merchant}=access, sid=store.id;
   if (path === "/api/loyalty/settings") {
-    if (method === "GET") {
-      await env.DB.prepare("INSERT OR IGNORE INTO loyalty_settings (id,store_id,points_per_amount,amount_unit,created_at,updated_at) VALUES (?,?,0,100,unixepoch(),unixepoch())").bind(crypto.randomUUID(),sid).run();
-      const row=await env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id=?").bind(sid).first();
-      return json({settings:row||{points_per_amount:0,amount_unit:100}});
-    }
-    if (method === "PATCH") {
-      const b=await readJson(request)||{}, rate=Number(b.points_per_amount), unit=Number(b.amount_unit);
-      if (!Number.isFinite(rate)||rate<0||rate>100000||!Number.isInteger(unit)||unit<1||unit>100000000) return json({error:"إعدادات النقاط غير صالحة"},400);
-      await env.DB.prepare("INSERT INTO loyalty_settings (id,store_id,points_per_amount,amount_unit,created_at,updated_at) VALUES (?,?,?,?,unixepoch(),unixepoch()) ON CONFLICT(store_id) DO UPDATE SET points_per_amount=excluded.points_per_amount,amount_unit=excluded.amount_unit,updated_at=unixepoch()")
-        .bind(crypto.randomUUID(),sid,rate,unit).run();
-      return json({message:"تم حفظ قاعدة النقاط"});
+    try {
+      if (method === "GET") {
+        let row = await env.DB.prepare("SELECT id,points_per_amount,amount_unit FROM loyalty_settings WHERE store_id=? ORDER BY created_at DESC LIMIT 1").bind(sid).first();
+        if (!row) {
+          await env.DB.prepare("INSERT INTO loyalty_settings (id,store_id,points_per_amount,amount_unit,created_at,updated_at) VALUES (?,?,0,100,unixepoch(),unixepoch())").bind(crypto.randomUUID(),sid).run();
+          row = await env.DB.prepare("SELECT id,points_per_amount,amount_unit FROM loyalty_settings WHERE store_id=? ORDER BY created_at DESC LIMIT 1").bind(sid).first();
+        }
+        return json({settings:{points_per_amount:Number(row?.points_per_amount)||0,amount_unit:Number(row?.amount_unit)||100}});
+      }
+      if (method === "PATCH") {
+        const b=await readJson(request)||{}, rate=Number(b.points_per_amount), unit=Number(b.amount_unit);
+        if (!Number.isFinite(rate)||rate<0||rate>100000||!Number.isInteger(unit)||unit<1||unit>100000000) return json({error:"إعدادات النقاط غير صالحة"},400);
+        const existing = await env.DB.prepare("SELECT id FROM loyalty_settings WHERE store_id=? ORDER BY created_at DESC LIMIT 1").bind(sid).first();
+        if (existing) {
+          await env.DB.prepare("UPDATE loyalty_settings SET points_per_amount=?,amount_unit=?,updated_at=unixepoch() WHERE store_id=?").bind(rate,unit,sid).run();
+        } else {
+          await env.DB.prepare("INSERT INTO loyalty_settings (id,store_id,points_per_amount,amount_unit,created_at,updated_at) VALUES (?,?,?,?,unixepoch(),unixepoch())").bind(crypto.randomUUID(),sid,rate,unit).run();
+        }
+        const saved = await env.DB.prepare("SELECT points_per_amount,amount_unit FROM loyalty_settings WHERE store_id=? ORDER BY created_at DESC LIMIT 1").bind(sid).first();
+        if (!saved || Number(saved.points_per_amount)!==rate || Number(saved.amount_unit)!==unit) return json({error:"تعذر التحقق من حفظ إعدادات النقاط"},500);
+        return json({message:"تم حفظ قاعدة النقاط",settings:saved});
+      }
+    } catch (error) {
+      console.error("LOYALTY_SETTINGS_ERROR", error?.stack || error?.message || String(error));
+      return json({error:"فشل إعدادات الولاء: "+String(error?.message||error).slice(0,220)},500);
     }
   }
   if (path === "/api/store") {
