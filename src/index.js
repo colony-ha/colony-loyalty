@@ -138,7 +138,7 @@ async function createAdminSession(env) {
   return { token, expiresAt };
 }
 async function getAdminSession(request, env) {
-  const match = (request.headers.get("Authorization") || "").match(/^Bearer\\s+([A-Za-z0-9_-]{30,})$/i);
+  const match = (request.headers.get("Authorization") || "").match(/^Bearer\s+([A-Za-z0-9_-]{30,})$/i);
   if (!match) return null;
   const tokenHash = base64url(await sha256(match[1]));
   return await env.DB.prepare("SELECT id, expires_at FROM admin_sessions WHERE token_hash = ? AND expires_at > ? LIMIT 1")
@@ -162,7 +162,7 @@ async function handleAdminMe(request, env) {
   return json({ authenticated: true, expires_at: session.expires_at });
 }
 async function handleAdminLogout(request, env) {
-  const match = (request.headers.get("Authorization") || "").match(/^Bearer\\s+([A-Za-z0-9_-]{30,})$/i);
+  const match = (request.headers.get("Authorization") || "").match(/^Bearer\s+([A-Za-z0-9_-]{30,})$/i);
   if (match) {
     const tokenHash = base64url(await sha256(match[1]));
     await env.DB.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").bind(tokenHash).run();
@@ -246,9 +246,9 @@ export default {
       if (url.pathname === "/api/admin/me" && request.method === "GET") return await handleAdminMe(request, env);
       if (url.pathname === "/api/admin/logout" && request.method === "POST") return await handleAdminLogout(request, env);
       if (url.pathname === "/api/admin/merchants" && request.method === "GET") return await handleAdminMerchants(request, env);
-      const adminAction = url.pathname.match(/^\\/api\\/admin\\/merchants\\/([a-f0-9-]+)\\/(subscription|status|password)$/i);
+      const adminAction = url.pathname.match(/^\/api\/admin\/merchants\/([a-f0-9-]+)\/(subscription|status|password)$/i);
       if (adminAction && request.method === "POST") return await handleAdminMerchantAction(request, env, adminAction[1], adminAction[2]);
-      const adminDelete = url.pathname.match(/^\\/api\\/admin\\/merchants\\/([a-f0-9-]+)$/i);
+      const adminDelete = url.pathname.match(/^\/api\/admin\/merchants\/([a-f0-9-]+)$/i);
       if (adminDelete && request.method === "DELETE") return await handleAdminMerchantAction(request, env, adminDelete[1], "delete");
       if ((request.method === "GET" || request.method === "HEAD") && env.ASSETS) return await env.ASSETS.fetch(request);
       return json({ error: "Not Found" }, 404);
