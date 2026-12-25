@@ -12,20 +12,20 @@
 </header>
 <main class="dashboard-wrap">
   <section class="dashboard-welcome">
-    <div><span class="eyebrow">مساحة التاجر</span><h1>مرحباً، <span id="merchantName">...</span></h1><p>هذه لوحة متجرك. يمكنك استعراض الأقسام وتحديث معلومات حسابك في أي وقت.</p></div>
+    <div><span class="eyebrow" data-i18n="مساحة التاجر">مساحة التاجر</span><h1>مرحباً، <span id="merchantName">...</span></h1><p data-i18n="هذه لوحة متجرك. يمكنك استعراض الأقسام وتحديث معلومات حسابك في أي وقت.">هذه لوحة متجرك. يمكنك استعراض الأقسام وتحديث معلومات حسابك في أي وقت.</p></div>
     <button class="account-state account-state-contact" id="accountContact" type="button" aria-haspopup="dialog" aria-controls="adminContactDialog"><span class="state-label">حالة الحساب · اضغط للتواصل مع الإدارة</span><strong id="status">جارٍ التحميل...</strong><small id="subscription">جارٍ تحميل الاشتراك...</small></button>
   </section>
   <dialog class="admin-contact-dialog" id="adminContactDialog" aria-labelledby="adminContactTitle"><div class="admin-contact-content"><button class="admin-contact-close" id="closeAdminContact" type="button" aria-label="إغلاق">×</button><span class="eyebrow">COLONY LOYALTY</span><h2 id="adminContactTitle">التواصل مع إدارة المنصة</h2><p>للاستفسار أو تفعيل الاشتراك، يمكنك التواصل مع الإدارة عبر أحد الرقمين:</p><a class="admin-phone-link" href="tel:0793400678">0793400678 <span>اتصال</span></a><a class="admin-phone-link" href="tel:0551708889">0551708889 <span>اتصال</span></a></div></dialog>
   <section class="dashboard-stats">
-    <article class="stat-card"><span>الزبائن</span><strong id="statCustomers">—</strong><small>إدارة قاعدة زبائن متجرك</small></article>
-    <article class="stat-card"><span>المشتريات</span><strong id="statPurchases">—</strong><small>متابعة عمليات البيع</small></article>
-    <article class="stat-card"><span>النقاط الممنوحة</span><strong id="statPoints">—</strong><small>ولاء زبائنك</small></article>
-    <article class="stat-card"><span>المكافآت</span><strong id="statRewards">—</strong><small>مكافآت وعروض متجرك</small></article>
+    <article class="stat-card"><span data-i18n="الزبائن">الزبائن</span><strong id="statCustomers">—</strong><small data-i18n="إدارة قاعدة زبائن متجرك">إدارة قاعدة زبائن متجرك</small></article>
+    <article class="stat-card"><span data-i18n="المشتريات">المشتريات</span><strong id="statPurchases">—</strong><small data-i18n="متابعة عمليات البيع">متابعة عمليات البيع</small></article>
+    <article class="stat-card"><span data-i18n="النقاط الممنوحة">النقاط الممنوحة</span><strong id="statPoints">—</strong><small data-i18n="ولاء زبائنك">ولاء زبائنك</small></article>
+    <article class="stat-card"><span data-i18n="المكافآت">المكافآت</span><strong id="statRewards">—</strong><small data-i18n="مكافآت وعروض متجرك">مكافآت وعروض متجرك</small></article>
   </section>
   <section class="dashboard-section">
     <div class="section-title"><div><span class="eyebrow">إدارة المتجر</span><h2>أقسام لوحة التحكم</h2></div><span class="locked-note" id="accessNote">معاينة الأقسام متاحة · العمليات تتطلب اشتراكاً</span></div>
     <div class="module-grid">
-      <a class="module-card module-card-link locked" id="customersModule" href="/customers.html" aria-disabled="true"><span class="module-icon">♙</span><div><h3>الزبائن والمشتريات</h3><p>إدارة ملفات الزبائن وتسجيل مشتريات كل زبون ومراجعة فواتيره من نفس الصفحة.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></a>
+      <a class="module-card module-card-link locked" id="customersModule" href="/customers.html" aria-disabled="true"><span class="module-icon">♙</span><div><h3 data-i18n="الزبائن والمشتريات">الزبائن والمشتريات</h3><p data-i18n="إدارة ملفات الزبائن وتسجيل مشتريات كل زبون ومراجعة فواتيره من نفس الصفحة.">إدارة ملفات الزبائن وتسجيل مشتريات كل زبون ومراجعة فواتيره من نفس الصفحة.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></a>
       <a class="module-card module-card-link locked" href="/loyalty.html?tab=points"><span class="module-icon">✦</span><div><h3>النقاط</h3><p>قواعد اكتساب النقاط واستبدالها والتعديلات اليدوية.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></a>
       <a class="module-card module-card-link locked" href="/loyalty.html?tab=rewards"><span class="module-icon">♜</span><div><h3>المكافآت</h3><p>إنشاء المكافآت وتحديد النقاط المطلوبة لكل مكافأة.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></a>
       <a class="module-card module-card-link locked" href="/loyalty.html?tab=offers"><span class="module-icon">◈</span><div><h3>العروض الترويجية</h3><p>إعداد عروض متجرك ومتابعة العروض النشطة.</p></div><span class="module-lock">🔒 يتطلب اشتراكاً</span></a>
