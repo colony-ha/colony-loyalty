@@ -40,3 +40,12 @@ html[dir=ltr] body{font-family:Inter,Arial,sans-serif}html[dir=ltr] .hero-conten
 .admin-footer-link:hover{opacity:1;color:#e4c477;border-color:rgba(201,162,74,.7)}
 
 .module-card-link{text-decoration:none;color:inherit;cursor:pointer;transition:border-color .18s,transform .18s}.module-card-link:hover{border-color:#b99650;transform:translateY(-2px)}.module-card-link.module-disabled{cursor:not-allowed;opacity:.65}.module-card-link.module-disabled:hover{transform:none;border-color:var(--line)}
+
+/* Homepage loyalty card: raised position and lightweight motion */
+.hero-visual{transform:translateY(-26px)}
+.loyalty-card{animation:colonyCardFloat 5.2s ease-in-out infinite;will-change:transform}
+.points-bubble{animation:colonyPointsFloat 4.2s ease-in-out infinite;will-change:transform}
+@keyframes colonyCardFloat{0%,100%{transform:rotate(-8deg) translateY(0)}50%{transform:rotate(-8deg) translateY(-13px)}}
+@keyframes colonyPointsFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@media(max-width:850px){.hero-visual{transform:translateY(-10px)}}
+@media(prefers-reduced-motion:reduce){.loyalty-card,.points-bubble{animation:none!important;will-change:auto}.hero-visual{transform:none}}
