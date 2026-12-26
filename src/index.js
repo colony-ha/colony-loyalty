@@ -81,8 +81,14 @@ async function handleRegister(request, env) {
   if (password.length < 8 || password.length > 128) return json({ error: "Password must be between 8 and 128 characters" }, 400);
   const id = crypto.randomUUID(), storeId = crypto.randomUUID(), passwordHash = await hashPassword(password);
   let storeSlug = username;
-  const slugExists = await env.DB.prepare("SELECT id FROM stores WHERE slug = ? LIMIT 1").bind(storeSlug).first();
-  if (slugExists) storeSlug = `${username}-${crypto.randomUUID().slice(0, 8)}`;
+  const slugExists = await env.DB.prepare("SELECT id FROM stores WHERE lower(slug) = lower(?) LIMIT 1").bind(storeSlug).first();
+  if (slugExists) {
+    for (let attempt = 0; attempt < 10; attempt++) {
+      storeSlug = `${username}-${crypto.randomUUID().slice(0, 8)}`;
+      const collision = await env.DB.prepare("SELECT id FROM stores WHERE lower(slug) = lower(?) LIMIT 1").bind(storeSlug).first();
+      if (!collision) break;
+    }
+  }
   try {
     await env.DB.batch([
       env.DB.prepare(`INSERT INTO merchants (id, email, username, phone, password_hash, status)
@@ -343,8 +349,14 @@ async function handleLoyaltyApi(request, env) {
   const publicMatch = path.match(/^\/api\/public\/store\/([a-z0-9._-]+)(?:\/(reviews|points))?$/i);
   if (publicMatch) {
     const slug = publicMatch[1], sub = publicMatch[2] || "";
-    let storeRow = await env.DB.prepare("SELECT id,name,slug FROM stores WHERE lower(slug) = lower(?) LIMIT 1").bind(slug).first();
-    if (!storeRow) return json({error:"المتجر غير موجود"},404);
+    const storeMatches = await env.DB.prepare("SELECT id,name,slug FROM stores WHERE lower(slug) = lower(?) LIMIT 2").bind(slug).all();
+    const matchingStores = storeMatches.results || [];
+    if (matchingStores.length > 1) {
+      console.error("PUBLIC_STORE_SLUG_COLLISION", { slug, count: matchingStores.length });
+      return json({error:"رابط المتجر غير فريد. يرجى التواصل مع إدارة المنصة.", code:"STORE_SLUG_NOT_UNIQUE"},409);
+    }
+    const storeRow = matchingStores[0];
+    if (!storeRow) return json({error:"المتجر غير موجود", code:"STORE_NOT_FOUND", slug},404);
     await env.DB.prepare(`CREATE TABLE IF NOT EXISTS store_profiles (
       store_id TEXT PRIMARY KEY REFERENCES stores(id) ON DELETE CASCADE,
       description TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '',
@@ -515,6 +527,8 @@ async function handleLoyaltyApi(request, env) {
       if(name.length<2||name.length>100) return json({error:"اسم المتجر يجب أن يكون بين حرفين و100 حرف"},400);
       if(!/^[a-z0-9][a-z0-9._-]{2,59}$/.test(slug)) return json({error:"رابط المتجر غير صالح. استعمل 3 أحرف إنجليزية أو أرقاماً على الأقل."},400);
       const vals=fields.map(k=>String(b[k]??currentStore[k]??"").trim());
+      const slugOwner = await env.DB.prepare("SELECT id FROM stores WHERE lower(slug)=lower(?) AND id<>? LIMIT 1").bind(slug,sid).first();
+      if (slugOwner) return json({error:"رابط المتجر مستعمل من متجر آخر"},409);
       try {
         await env.DB.prepare("UPDATE stores SET name=?,slug=? WHERE id=? AND merchant_id=?").bind(name,slug,sid,merchant.id).run();
       } catch(e) { if(/UNIQUE constraint/i.test(String(e.message))) return json({error:"رابط المتجر مستعمل من متجر آخر"},409); throw e; }
