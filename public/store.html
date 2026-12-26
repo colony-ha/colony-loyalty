@@ -44,7 +44,8 @@
   const params = new URLSearchParams(location.search);
   const pathParts = location.pathname.split("/").filter(Boolean);
   const rawSlug = params.get("slug") || (pathParts[0] === "store" ? pathParts[1] : "") || (pathParts[0] === "store.html" || pathParts[0] === "store" ? "colony-store" : "");
-  const slug = rawSlug.trim().replace(/[^a-z0-9._-]/gi, "");
+  const normalizedSlug = rawSlug.trim().replace(/[^a-z0-9._-]/gi, "");
+  const slug = normalizedSlug.toLowerCase() === "colony-store" ? "colony" : normalizedSlug;
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const message = (text, type = "") => { const node = document.getElementById("reviewMessage"); if(node){node.textContent=text;node.className="notice "+type;} };
   document.getElementById("year").textContent = new Date().getFullYear();
