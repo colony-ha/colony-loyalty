@@ -43,9 +43,9 @@
   const app = document.getElementById("app");
   const params = new URLSearchParams(location.search);
   const pathParts = location.pathname.split("/").filter(Boolean);
-  const rawSlug = params.get("slug") || (pathParts[0] === "store" ? pathParts[1] : "") || (pathParts[0] === "store.html" || pathParts[0] === "store" ? "colony-store" : "");
-  const normalizedSlug = rawSlug.trim().replace(/[^a-z0-9._-]/gi, "");
-  const slug = normalizedSlug;
+  const rawSlug = params.get("slug") || (pathParts[0] === "store" ? pathParts[1] : "");
+  const slug = rawSlug.trim().toLowerCase();
+  const validSlug = /^[a-z0-9][a-z0-9._-]{2,59}$/.test(slug);
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const message = (text, type = "") => { const node = document.getElementById("reviewMessage"); if(node){node.textContent=text;node.className="notice "+type;} };
   document.getElementById("year").textContent = new Date().getFullYear();
@@ -164,7 +164,7 @@
   }
 
   async function init() {
-    if(!slug) { showError("رابط المتجر غير مكتمل", "لم يصلنا معرّف المتجر في الرابط."); return; }
+    if(!validSlug) { showError("رابط المتجر غير صالح", "لم يصلنا معرّف متجر صحيح في الرابط. افتح الرابط الذي يظهر داخل لوحة التاجر."); return; }
     try {
       const response = await fetch(API+"/api/public/store/"+encodeURIComponent(slug), {headers:{"Accept":"application/json"},cache:"no-store"});
       const data = await response.json().catch(() => ({}));
