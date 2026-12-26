@@ -343,7 +343,11 @@ async function handleLoyaltyApi(request, env) {
   const publicMatch = path.match(/^\/api\/public\/store\/([a-z0-9._-]+)(?:\/(reviews|points))?$/i);
   if (publicMatch) {
     const slug = publicMatch[1], sub = publicMatch[2] || "";
-    const storeRow = await env.DB.prepare("SELECT id,name,slug FROM stores WHERE lower(slug) = lower(?) LIMIT 1").bind(slug).first();
+    let storeRow = await env.DB.prepare("SELECT id,name,slug FROM stores WHERE lower(slug) = lower(?) LIMIT 1").bind(slug).first();
+    // Backward compatibility: the original public URL used colony-store before the store slug was corrected to colony.
+    if (!storeRow && slug.toLowerCase() === "colony-store") {
+      storeRow = await env.DB.prepare("SELECT id,name,slug FROM stores WHERE lower(slug) = 'colony' LIMIT 1").first();
+    }
     if (!storeRow) return json({error:"المتجر غير موجود"},404);
     await env.DB.prepare(`CREATE TABLE IF NOT EXISTS store_profiles (
       store_id TEXT PRIMARY KEY REFERENCES stores(id) ON DELETE CASCADE,
