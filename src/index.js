@@ -523,9 +523,12 @@ async function handleLoyaltyApi(request, env) {
     if (method === "PATCH") {
       const b=await readJson(request)||{};
       const name=String(b.name??store.name??merchant.username??"").trim();
-      const slug=String(b.slug??store.slug??merchant.username??"").trim().toLowerCase();
+      const requestedSlug=String(b.slug??store.slug??"").trim().toLowerCase();
+      const slugPattern=/^[a-z0-9][a-z0-9._-]{2,59}$/;
+      const currentSlug=String(store.slug??merchant.username??"").trim().toLowerCase();
+      const slug=slugPattern.test(requestedSlug)?requestedSlug:currentSlug;
       if(name.length<2||name.length>100) return json({error:"اسم المتجر يجب أن يكون بين حرفين و100 حرف"},400);
-      if(!/^[a-z0-9][a-z0-9._-]{2,59}$/.test(slug)) return json({error:"رابط المتجر غير صالح. استعمل 3 أحرف إنجليزية أو أرقاماً على الأقل."},400);
+      if(!slugPattern.test(slug)) return json({error:"تعذر إنشاء رابط تلقائي صالح لهذا المتجر. حدّث اسم المستخدم إلى أحرف إنجليزية أو أرقام."},400);
       const vals=fields.map(k=>String(b[k]??currentStore[k]??"").trim());
       const slugOwner = await env.DB.prepare("SELECT id FROM stores WHERE lower(slug)=lower(?) AND id<>? LIMIT 1").bind(slug,sid).first();
       if (slugOwner) return json({error:"رابط المتجر مستعمل من متجر آخر"},409);
@@ -544,7 +547,7 @@ async function handleLoyaltyApi(request, env) {
       const expected=Object.fromEntries(["name","slug",...fields].map((key,i)=>[key,[name,slug,...vals][i]]));
       const mismatches=Object.entries(expected).filter(([key,value])=>String(saved[key]??"")!==value).map(([key])=>key);
       if(!savedStore||mismatches.length) return json({error:"تعذّر التحقق من حفظ بيانات المتجر: "+mismatches.join(", ")},500);
-      return json({message:"تم حفظ بيانات المتجر والتحقق منها بنجاح",store:saved});
+      return json({message:slug===requestedSlug?"تم حفظ بيانات المتجر والتحقق منها بنجاح":"تم حفظ بيانات المتجر مع الإبقاء على رابط المتجر السابق لأنه غير صالح كرابط إنجليزي.",store:saved});
     }
   }
   if (path === "/api/purchases") {
