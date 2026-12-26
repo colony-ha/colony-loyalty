@@ -59,7 +59,7 @@ async function render(){
   for(const [id,key] of [["sname","name"],["sslug","slug"],["sphone","phone"],["saddress","address"],["sfacebook","facebook"],["sinstagram","instagram"],["swhatsapp","whatsapp"],["sdesc","description"]])el(id).value=s[key]||"";
   el("sprimary").value=/^#[0-9a-f]{6}$/i.test(s.primary_color||"")?s.primary_color:"#d7b66a";
   el("ssecondary").value=/^#[0-9a-f]{6}$/i.test(s.secondary_color||"")?s.secondary_color:"#f1d99a";
-  const paintLink=slug=>{const url=validSlug(slug)?location.origin+"/store/"+encodeURIComponent(String(slug).trim().toLowerCase()):"";el("storeUrl").textContent=url||"أدخل رابطاً صالحاً ثم احفظ البيانات.";el("openStore").href=url||"#";el("openStore").style.pointerEvents=url?"auto":"none";el("storeQr").src=url?"https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data="+encodeURIComponent(url):"";el("storeQr").style.display=url?"block":"none";};
+  const paintLink=slug=>{const url=validSlug(slug)?location.origin+"/store.html?slug="+encodeURIComponent(String(slug).trim().toLowerCase()):"";el("storeUrl").textContent=url||"أدخل رابطاً صالحاً ثم احفظ البيانات.";el("openStore").href=url||"#";el("openStore").style.pointerEvents=url?"auto":"none";el("storeQr").src=url?"https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data="+encodeURIComponent(url):"";el("storeQr").style.display=url?"block":"none";};
   paintLink(s.slug||"");
   el("sslug").addEventListener("input",()=>paintLink(el("sslug").value));
   el("copyStore").onclick=async()=>{const url=el("storeUrl").textContent;if(!/^https?:/.test(url)){msg("احفظ رابطاً صالحاً أولاً",true);return}try{await navigator.clipboard.writeText(url);msg("تم نسخ رابط المتجر")}catch(e){msg("تعذر النسخ تلقائياً. انسخ الرابط الظاهر يدوياً.",true)}};
