@@ -22,8 +22,8 @@ button{min-height:45px;padding:10px 18px;border:0;border-radius:9px;background:l
 <footer>POWERED BY COLONY · © <span id="year"></span></footer>
 <script>
 (()=>{"use strict";
-const API="https://colony-loyalty-api.colonyus666.workers.dev",app=document.getElementById("app"),params=new URLSearchParams(location.search),parts=location.pathname.split("/").filter(Boolean);
-const raw=params.get("slug")||(parts[0]==="store"?parts[1]:""),slug=String(raw||"").trim().toLowerCase(),valid=/^[a-z0-9][a-z0-9._-]{2,59}$/.test(slug);
+const API="https://colony-loyalty-api.colonyus666.workers.dev",app=document.getElementById("app"),params=new URLSearchParams(location.search),parts=decodeURIComponent(location.pathname).split("/").filter(Boolean);
+const storeIndex=parts.findIndex(p=>p.toLowerCase()==="store"),pathSlug=storeIndex>=0?parts[storeIndex+1]:"",raw=params.get("slug")||pathSlug,slug=String(raw||"").trim().toLowerCase(),valid=/^[a-z0-9][a-z0-9._-]{2,59}$/.test(slug);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const notice=(id,text,type)=>{const n=document.getElementById(id);if(n){n.textContent=text;n.className="notice "+(type||"")}};
 document.getElementById("year").textContent=new Date().getFullYear();
